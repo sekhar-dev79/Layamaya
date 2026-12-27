@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="lmBg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#161127"/>
+      <stop offset="100%" stop-color="#09080F"/>
+    </linearGradient>
+    <linearGradient id="lmGA" x1="20" y1="28" x2="108" y2="100" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4B5FD"/>
+      <stop offset="48%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="lmGB" x1="20" y1="100" x2="108" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="52%" stop-color="#C084FC"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+    <linearGradient id="lmRim" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.03"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#lmBg)"/>
+  <rect x="1" y="1" width="126" height="126" rx="29" stroke="url(#lmRim)" stroke-width="1.5"/>
+  <path d="M64 64 C 48 34, 21 34, 21 64 C 21 94, 48 94, 64 64" stroke="url(#lmGA)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M64 64 C 80 34, 107 34, 107 64 C 107 94, 80 94, 64 64" stroke="url(#lmGB)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M52 55 C 58 60, 70 68, 76 73" stroke="#0F0B1C" stroke-width="17" stroke-linecap="round" stroke-opacity="0.88"/>
+  <path d="M64 64 C 42 48, 42 21, 64 21 C 86 21, 86 48, 64 64" stroke="url(#lmGB)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M64 64 C 42 80, 42 107, 64 107 C 86 107, 86 80, 64 64" stroke="url(#lmGA)" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="3.4" fill="#FFFFFF" fill-opacity="0.92"/>
+</svg>
