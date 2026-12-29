@@ -291,7 +291,7 @@ export function StudioPage() {
                   className={cn(
                     'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium cursor-pointer transition-colors',
                     active
-                      ? 'bg-[var(--accent)] text-white'
+                      ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
                   )}
                 >

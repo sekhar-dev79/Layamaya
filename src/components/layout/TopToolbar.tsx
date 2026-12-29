@@ -91,7 +91,7 @@ export function TopToolbar() {
     <header className="relative z-40 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-3">
       {/* Left: Brand + Nav / Studio Project Controls */}
       <div className="flex min-w-0 items-center gap-2">
-        <Link to="/studio" className="group flex shrink-0 items-center gap-2 text-[var(--text-primary)] no-underline">
+        <Link to="/" aria-label="Layamaya home" className="group flex shrink-0 items-center gap-2 text-[var(--text-primary)] no-underline">
           <LayamayaMark size={28} className="transition-transform group-hover:scale-105" />
           <span className="hidden font-display text-[15px] font-semibold tracking-tight text-[var(--text-primary)] sm:inline">
             {APP_CONFIG.name}
@@ -246,7 +246,7 @@ export function TopToolbar() {
             <Settings className="h-3.5 w-3.5" />
           </IconButton>
         </Link>
-        <Button variant="primary" size="sm" onClick={() => setExportDialogOpen(true)}>
+        <Button variant="primary" size="sm" aria-label="Export" onClick={() => setExportDialogOpen(true)}>
           <Download className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Export</span>
         </Button>

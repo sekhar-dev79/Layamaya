@@ -1,0 +1,458 @@
+/* Homepage. The hero takes its colors from the selected visual theme (--stage-*);
+   everything below it uses the app theme tokens. */
+.home {
+  flex: 1;
+  overflow-y: auto;
+  background: var(--bg-app);
+}
+
+.home :is(h1, h2) {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.home-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  background: var(--stage-bg);
+  color: var(--stage-text);
+  --stage-soft: color-mix(in srgb, var(--stage-text) 76%, var(--stage-bg));
+  --stage-line: color-mix(in srgb, var(--stage-text) 26%, transparent);
+  --gutter: max(clamp(20px, 5vw, 48px), calc((100vw - 1240px) / 2 + 48px));
+}
+
+.home-hero[data-dragging='true'] {
+  box-shadow: inset 0 0 0 3px var(--stage-primary);
+}
+
+.home-hero :focus-visible {
+  outline-color: var(--stage-text);
+}
+
+.home-stage {
+  overflow: hidden;
+  height: clamp(220px, 64vw, 420px);
+}
+
+.home-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Crop the outermost pixels, where some styles draw a closing edge */
+  transform: scale(1.03);
+}
+
+.home-intro {
+  padding: 36px var(--gutter) 0;
+}
+
+.home-intro h1 {
+  max-width: 9.5em;
+  font-size: clamp(2.5rem, 5.6vw, 5rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.035em;
+}
+
+.home-intro p {
+  max-width: 27em;
+  margin-top: 20px;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: var(--stage-soft);
+}
+
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.home-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--stage-line);
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--stage-bg) 70%, transparent);
+  transition: border-color 0.15s, filter 0.15s;
+}
+
+.home-btn:hover {
+  border-color: var(--stage-text);
+}
+
+.home-btn-main {
+  border-color: transparent;
+  background: var(--stage-primary);
+  color: var(--stage-ink);
+}
+
+.home-btn-main:hover {
+  filter: brightness(1.12);
+}
+
+.home-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.home-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.home-shortcuts {
+  display: flex;
+  gap: 24px;
+  margin-top: 14px;
+  font-size: 0.9375rem;
+}
+
+.home-shortcuts a {
+  padding: 8px 0;
+  color: var(--stage-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--stage-line);
+  text-underline-offset: 5px;
+}
+
+.home-shortcuts a:hover {
+  color: var(--stage-text);
+  text-decoration-color: currentColor;
+}
+
+/* Look picker */
+.home-looks {
+  min-width: 0;
+  padding: 0 var(--gutter) 28px;
+}
+
+.home-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 26px 0 14px;
+  font-size: 0.875rem;
+  color: var(--stage-soft);
+}
+
+.home-play {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--stage-line);
+  border-radius: 50%;
+  color: var(--stage-text);
+  background: var(--stage-bg);
+  cursor: pointer;
+}
+
+.home-play:hover {
+  border-color: var(--stage-text);
+}
+
+.home-play:disabled {
+  opacity: 0.5;
+}
+
+.home-play svg {
+  width: 17px;
+  height: 17px;
+}
+
+.home-styles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(116px, 1fr);
+  gap: 10px;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 4px var(--gutter);
+  overflow-x: auto;
+  scroll-padding: var(--gutter);
+  scrollbar-width: none;
+}
+
+.home-styles::-webkit-scrollbar {
+  display: none;
+}
+
+.home-styles button {
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-styles canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 12 / 7;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--stage-line);
+  transition: box-shadow 0.15s;
+}
+
+.home-styles span {
+  display: block;
+  margin-top: 7px;
+  font-size: 0.8125rem;
+  color: var(--stage-soft);
+}
+
+.home-styles button:hover canvas {
+  box-shadow: 0 0 0 1px var(--stage-text);
+}
+
+.home-styles [aria-pressed='true'] canvas {
+  box-shadow: 0 0 0 2px var(--stage-text);
+}
+
+.home-styles [aria-pressed='true'] span {
+  font-weight: 600;
+  color: var(--stage-text);
+}
+
+.home-looks-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.home-themes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-themes button {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+/* Larger touch target than the visible swatch */
+.home-themes button::after {
+  content: '';
+  position: absolute;
+  inset: -8px -5px;
+}
+
+.home-themes [aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--stage-bg), 0 0 0 5px var(--stage-text);
+}
+
+.home-theme-name {
+  margin-left: 6px;
+  font-size: 0.875rem;
+  color: var(--stage-soft);
+}
+
+/* Sections below the hero */
+.home-section {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: clamp(52px, 7vw, 92px) clamp(20px, 5vw, 48px) 0;
+}
+
+.home-section:last-child {
+  padding-bottom: clamp(52px, 7vw, 92px);
+}
+
+.home-section h2 {
+  font-size: clamp(1.625rem, 2.8vw, 2.25rem);
+  font-weight: 700;
+  line-height: 1.12;
+}
+
+.home-section p {
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.home-section p a,
+.home-facts a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 4px;
+}
+
+.home-section-head p {
+  margin-top: 10px;
+}
+
+.home-section-head {
+  margin-bottom: 30px;
+}
+
+.home-tool-row {
+  display: grid;
+  gap: 8px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.home-tool-row h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.home-tool-row ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 2px 12px;
+}
+
+.home-tool-row a {
+  display: flex;
+  gap: 13px;
+  height: 100%;
+  padding: 11px 12px;
+  margin-left: -12px;
+  border-radius: 8px;
+}
+
+.home-tool-row a:hover {
+  background: var(--bg-hover);
+}
+
+.home-tool-icon {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.home-tool-row strong {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.home-tool-row small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.home-scripts {
+  display: grid;
+  gap: 32px;
+}
+
+.home-scripts p {
+  max-width: 28em;
+  margin-top: 12px;
+}
+
+.home-scripts ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 26px 28px;
+}
+
+.home-scripts li span {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.home-scripts li small {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.home-facts {
+  display: grid;
+  gap: 36px;
+}
+
+.home-facts h2 {
+  font-size: 1.25rem;
+}
+
+.home-facts p {
+  margin: 8px 0 12px;
+  font-size: 0.9375rem;
+}
+
+.home-facts a {
+  font-size: 0.9375rem;
+}
+
+@media (min-width: 760px) {
+  .home-tool-row {
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+
+  .home-tool-row h3 {
+    padding-top: 11px;
+  }
+
+  .home-facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 960px) {
+  .home-hero {
+    min-height: calc(100dvh - 48px - 53px);
+    grid-template-rows: 1fr auto;
+  }
+
+  /* The visual sits behind the copy and dissolves into the same background color */
+  .home-stage {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    width: 64%;
+    height: calc(100% - 236px);
+    min-height: 380px;
+    mask-image: linear-gradient(90deg, transparent, #000 32%);
+  }
+
+  .home-intro {
+    align-self: center;
+    padding-block: 48px 20px;
+  }
+
+  .home-now {
+    margin-top: 0;
+  }
+
+  .home-scripts {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+    align-items: center;
+    gap: 64px;
+  }
+
+  .home-scripts ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

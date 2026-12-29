@@ -97,7 +97,7 @@ export function MiniPlayerBar() {
             type="button"
             aria-label={pb.isPlaying ? 'Pause' : 'Play'}
             onClick={() => void playbackEngine.togglePlay()}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
           >
             {pb.isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-0.5" />}
           </button>

@@ -254,7 +254,7 @@ export function AudioLibraryPage() {
             }}
             className={cn(
               'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-              !activePlaylistId && sourceFilter === 'all' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+              !activePlaylistId && sourceFilter === 'all' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
             )}
           >
             All Tracks ({tracks.length.toLocaleString()})
@@ -269,7 +269,7 @@ export function AudioLibraryPage() {
                 }}
                 className={cn(
                   'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  sourceFilter === 'folder' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+                  sourceFilter === 'folder' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
                 )}
               >
                 From Folder ({localCount.toLocaleString()})
@@ -282,7 +282,7 @@ export function AudioLibraryPage() {
                 }}
                 className={cn(
                   'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  sourceFilter === 'uploaded' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+                  sourceFilter === 'uploaded' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
                 )}
               >
                 Saved in App ({(tracks.length - localCount).toLocaleString()})
@@ -296,7 +296,7 @@ export function AudioLibraryPage() {
                 onClick={() => setActivePlaylistId(pl.id)}
                 className={cn(
                   'rounded-l-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  activePlaylistId === pl.id ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]',
+                  activePlaylistId === pl.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)]',
                 )}
               >
                 {pl.name} ({pl.trackIds.length})
