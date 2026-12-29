@@ -73,7 +73,7 @@ export function AudioFxDialog({ open, onClose }: { open: boolean; onClose: () =>
                   className={cn(
                     'rounded-full border px-2.5 py-1 text-[10px] font-medium cursor-pointer',
                     dsp.presetId === preset.id
-                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
                   )}
                 >

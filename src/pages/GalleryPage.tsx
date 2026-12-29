@@ -91,7 +91,7 @@ export function GalleryPage() {
             onClick={() => setCat('all')}
             className={cn(
               'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-              cat === 'all' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+              cat === 'all' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
             )}
           >
             All ({ALL_VISUALIZERS.length})
@@ -105,7 +105,7 @@ export function GalleryPage() {
                 onClick={() => setCat(c.id)}
                 className={cn(
                   'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  cat === c.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+                  cat === c.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
                 )}
               >
                 {c.label} ({count})

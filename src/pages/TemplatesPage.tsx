@@ -77,7 +77,7 @@ export function TemplatesPage() {
               onClick={() => setCat(c)}
               className={cn(
                 'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                cat === c ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
+                cat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
               )}
             >
               {c}

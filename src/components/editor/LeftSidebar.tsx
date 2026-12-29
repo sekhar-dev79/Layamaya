@@ -295,7 +295,7 @@ function AudioPanel() {
           type="button"
           aria-label={pb.isPlaying ? 'Pause song' : 'Play song'}
           onClick={() => void playbackEngine.togglePlay()}
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-white cursor-pointer hover:bg-[var(--accent-hover)]"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] cursor-pointer hover:bg-[var(--accent-hover)]"
         >
           {pb.isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3 translate-x-[0.5px]" />}
         </button>
@@ -385,7 +385,7 @@ function AudioPanel() {
               className={cn(
                 'rounded px-2 py-0.5 font-medium cursor-pointer',
                 sourceFilter === key
-                  ? 'bg-[var(--accent)] text-white'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
               )}
             >
@@ -439,7 +439,7 @@ function AudioPanel() {
                   }}
                   className={cn(
                     'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full cursor-pointer',
-                    active ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-input)] text-[var(--text-secondary)] hover:bg-[var(--accent)] hover:text-white',
+                    active ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-input)] text-[var(--text-secondary)] hover:bg-[var(--accent)] hover:text-white',
                   )}
                 >
                   <Play className="h-2.5 w-2.5 translate-x-[0.5px]" />
@@ -692,7 +692,7 @@ function StylesPanel() {
           onClick={() => setCat('all')}
           className={cn(
             'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer',
-            cat === 'all' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+            cat === 'all' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
           )}
         >
           All
@@ -704,7 +704,7 @@ function StylesPanel() {
             onClick={() => setCat(c.id)}
             className={cn(
               'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer',
-              cat === c.id ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+              cat === c.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
             {c.shortLabel}
@@ -843,7 +843,7 @@ function TemplatesPanel() {
             onClick={() => setCat(c)}
             className={cn(
               'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer',
-              cat === c ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+              cat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
             {c}
@@ -1028,7 +1028,7 @@ function BackgroundPanel() {
             onClick={() => setCanvasPolarity('dark')}
             className={cn(
               'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer',
-              !isCurrentlyLight ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+              !isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
             Dark Mode BG
@@ -1038,7 +1038,7 @@ function BackgroundPanel() {
             onClick={() => setCanvasPolarity('light')}
             className={cn(
               'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer',
-              isCurrentlyLight ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+              isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
             Light Mode BG
@@ -1058,7 +1058,7 @@ function BackgroundPanel() {
                 onClick={() => setSwatchFilter(f)}
                 className={cn(
                   'rounded px-1.5 py-0.5 font-medium capitalize cursor-pointer',
-                  swatchFilter === f ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
+                  swatchFilter === f ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                 )}
               >
                 {f}
@@ -1924,7 +1924,7 @@ function ThemesAndPresetsPanel() {
             onClick={() => setThemeCat(c)}
             className={cn(
               'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer',
-              themeCat === c ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+              themeCat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
             {c}

@@ -769,7 +769,7 @@ export function AudioToolsPage() {
               className={cn(
                 'rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
                 category === cat
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
               )}
             >
@@ -961,7 +961,7 @@ export function AudioToolsPage() {
                                 onClick={() => toggleLanePreview(lane)}
                                 className={cn(
                                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full cursor-pointer',
-                                  isPlaying ? 'bg-[var(--accent)] text-white' : 'bg-[var(--bg-input)] text-[var(--text-primary)] hover:bg-[var(--accent)] hover:text-white',
+                                  isPlaying ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-input)] text-[var(--text-primary)] hover:bg-[var(--accent)] hover:text-white',
                                 )}
                               >
                                 {isPlaying ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3 translate-x-[0.5px]" />}
@@ -1007,7 +1007,7 @@ export function AudioToolsPage() {
                   <button
                     type="button"
                     onClick={() => setTrimMode('keep')}
-                    className={cn('rounded py-1.5 font-semibold cursor-pointer', trimMode === 'keep' ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)]')}
+                    className={cn('rounded py-1.5 font-semibold cursor-pointer', trimMode === 'keep' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)]')}
                   >
                     Keep Selection (Trim)
                   </button>
@@ -1065,7 +1065,7 @@ export function AudioToolsPage() {
                       onClick={() => setVocalMode(m)}
                       className={cn(
                         'rounded py-1.5 font-semibold cursor-pointer',
-                        vocalMode === m ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
+                        vocalMode === m ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
                       )}
                     >
                       {label}
@@ -1441,7 +1441,7 @@ export function AudioToolsPage() {
               {result && sourceUrl && !isMulti && activeTool !== 'video-to-audio' && (
                 <div className="flex rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[10px]">
                   <button type="button" onClick={() => setCompareMode('original')} className={cn('rounded px-2 py-0.5 font-semibold cursor-pointer', compareMode === 'original' ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]' : 'text-[var(--text-muted)]')}>A · Original</button>
-                  <button type="button" onClick={() => setCompareMode('processed')} className={cn('rounded px-2 py-0.5 font-semibold cursor-pointer', compareMode === 'processed' ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]')}>B · Processed</button>
+                  <button type="button" onClick={() => setCompareMode('processed')} className={cn('rounded px-2 py-0.5 font-semibold cursor-pointer', compareMode === 'processed' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)]')}>B · Processed</button>
                 </div>
               )}
             </div>
