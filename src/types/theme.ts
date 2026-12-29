@@ -1,16 +1,16 @@
 export type AppThemeId =
-  | 'layamaya-dark'
-  | 'layamaya-light'
-  | 'layamaya-saffron-dark'
-  | 'layamaya-saffron-light'
-  | 'layamaya-lotus-dark'
-  | 'layamaya-lotus-light'
-  | 'light'
-  | 'dark'
-  | 'amoled'
-  | 'graphite'
-  | 'midnight'
-  | 'warm-neutral'
+  | 'raga-night'
+  | 'temple-bells'
+  | 'monsoon-melody'
+  | 'jazz-club'
+  | 'synthwave'
+  | 'vinyl-noir'
+  | 'tube-amp'
+  | 'main-stage'
+  | 'raga-dawn'
+  | 'sheet-music'
+  | 'acoustic'
+  | 'morning-flute'
   | 'system';
 
 export interface GradientStop {

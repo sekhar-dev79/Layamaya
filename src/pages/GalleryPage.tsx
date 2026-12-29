@@ -32,7 +32,7 @@ export function GalleryPage() {
     const existing = project.layers.find((l) => l.type === 'visualization');
     if (existing) {
       updateLayer(existing.id, (l) =>
-        l.type === 'visualization' ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig } } : l,
+        l.type === 'visualization' ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig }, sequence: undefined } : l,
       );
       selectLayer(existing.id);
     } else {

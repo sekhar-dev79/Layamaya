@@ -212,6 +212,7 @@ export function ExportDialog({ mediaCache }: { mediaCache: CompositionMediaCache
       const res = await runVideoExport({
         project,
         audioBlob,
+        trackId: activeTrackId,
         trackMeta: {
           title: activeTrack?.metadata.displayTitle || project.name,
           artist: activeTrack?.metadata.artist || '',

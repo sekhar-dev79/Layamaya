@@ -3,8 +3,6 @@
  * - Cut-Out Middle (splice out a selected section with smooth crossfade)
  * - 10-Band Graphic EQ & Mastering Chain
  * - STFT Spectral Noise Reducer + 50/60 Hz Hum Notch + Rumble HPF + De-esser
- * - Independent Pitch Shifter & Tempo Stretcher (WSOLA / granular overlap-add)
- * - 4-Band Linkwitz-Riley Frequency Stem Splitter
  * - Creative Audio FX Rack (Echo, Chorus, Phaser, Bitcrusher/Lo-Fi, Radio, Tremolo)
  * - Auto Silence Detector & Dead-Air Remover
  * - BPM, Musical Key (12-bin FFT Chromagram), Loudness & Stereo Phase Analyzer
@@ -13,6 +11,7 @@
 
 import { ComplexFFT, detectStereoProfile, makePeriodicHann, spectralNoiseReduce } from '@/engines/audio/spectralDsp';
 import { clampSample, computePeakAmplitude } from '@/engines/audio/audioToolsEngine';
+import { limitBuffer } from '@/engines/audio/limiter';
 
 export const EQ_BANDS_HZ = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const;
 
@@ -87,8 +86,8 @@ export async function processTenBandEqMaster(
     for (let i = 0; i < source.length; i++) {
       const m = (l[i] + r[i]) * 0.5;
       const s = (l[i] - r[i]) * 0.5 * w;
-      outL[i] = clampSample(m + s);
-      outR[i] = clampSample(m - s);
+      outL[i] = m + s;
+      outR[i] = m - s;
     }
   } else {
     widthBuf.getChannelData(0).set(l);
@@ -122,17 +121,10 @@ export async function processTenBandEqMaster(
     prev = comp;
   }
 
-  const ceiling = offline.createDynamicsCompressor();
-  ceiling.threshold.value = Math.max(-6, Math.min(0, params.ceilingDb));
-  ceiling.knee.value = 2;
-  ceiling.ratio.value = 16;
-  ceiling.attack.value = 0.001;
-  ceiling.release.value = 0.06;
-  prev.connect(ceiling);
-  ceiling.connect(offline.destination);
+  prev.connect(offline.destination);
 
   src.start(0);
-  return offline.startRendering();
+  return limitBuffer(await offline.startRendering(), Math.max(-6, Math.min(0, params.ceilingDb)));
 }
 
 /** 3. STFT Spectral Noise Reduction + Rumble HPF + 50/60 Hz Hum Notch + De-Esser */
@@ -210,137 +202,6 @@ export async function reduceNoiseClean(
   prev.connect(offline.destination);
   src.start(0);
   return offline.startRendering();
-}
-
-/** Pure granular overlap-add time-stretcher (keeps pitch intact while changing tempo!). */
-export function timeStretchChannel(input: Float32Array, tempo: number, sampleRate: number): Float32Array {
-  const rate = Math.max(0.45, Math.min(2.2, tempo));
-  if (Math.abs(rate - 1) < 0.005) return new Float32Array(input);
-  const winSize = Math.max(512, Math.min(4096, Math.round(sampleRate * 0.045)));
-  const outHop = Math.max(128, Math.floor(winSize * 0.25));
-  const inHop = outHop * rate;
-  const win = makePeriodicHann(winSize);
-  const outLen = Math.max(winSize, Math.ceil(input.length / rate));
-  const out = new Float32Array(outLen);
-  const norm = new Float32Array(outLen);
-
-  let inPos = 0;
-  let outPos = 0;
-  while (outPos < outLen && Math.floor(inPos) < input.length) {
-    const baseIn = Math.floor(inPos);
-    // Light phase-alignment search (+/- 12 ms) minimizes doubling/flanging artifacts
-    let bestShift = 0;
-    if (outPos > 0 && baseIn > 64 && baseIn + winSize + 128 < input.length) {
-      let bestCorr = -Infinity;
-      const searchMax = Math.min(256, Math.floor(winSize * 0.14));
-      for (let s = -searchMax; s <= searchMax; s += 8) {
-        let corr = 0;
-        for (let k = 0; k < outHop; k += 4) {
-          corr += out[outPos + k] * input[baseIn + s + k];
-        }
-        if (corr > bestCorr) {
-          bestCorr = corr;
-          bestShift = s;
-        }
-      }
-    }
-    const readStart = Math.max(0, baseIn + bestShift);
-    for (let i = 0; i < winSize; i++) {
-      const dst = outPos + i;
-      const src = readStart + i;
-      if (dst >= outLen || src >= input.length) break;
-      const w = win[i];
-      out[dst] += input[src] * w;
-      norm[dst] += w;
-    }
-    inPos += inHop;
-    outPos += outHop;
-  }
-
-  for (let i = 0; i < outLen; i++) {
-    if (norm[i] > 1e-4) out[i] = clampSample(out[i] / norm[i]);
-  }
-  return out;
-}
-
-/** 4. Independent Pitch Shifter (-12..+12 semitones) & Tempo Changer (0.5x..2.0x) */
-export function pitchAndTempoShift(
-  source: AudioBuffer,
-  params: { semitones: number; tempo: number },
-): { channels: Float32Array[]; sampleRate: number; durationSec: number } {
-  const sr = source.sampleRate;
-  const pitchFactor = Math.pow(2, Math.max(-12, Math.min(12, params.semitones)) / 12);
-  const tempo = Math.max(0.5, Math.min(2.0, params.tempo));
-  // Step 1: Time-stretch by (tempo / pitchFactor) so resampling by pitchFactor yields exact desired tempo & pitch!
-  const stretchRate = Math.max(0.25, Math.min(4.0, tempo / pitchFactor));
-  const channels: Float32Array[] = [];
-  for (let ch = 0; ch < source.numberOfChannels; ch++) {
-    const stretched = timeStretchChannel(source.getChannelData(ch), stretchRate, sr);
-    const outLen = Math.max(1, Math.floor(stretched.length / pitchFactor));
-    const resampled = new Float32Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      const pos = i * pitchFactor;
-      const i0 = Math.floor(pos);
-      const frac = pos - i0;
-      const a = stretched[i0] ?? 0;
-      const b = stretched[i0 + 1] ?? a;
-      resampled[i] = clampSample(a + (b - a) * frac);
-    }
-    channels.push(resampled);
-  }
-  return { channels, sampleRate: sr, durationSec: (channels[0]?.length ?? 0) / sr };
-}
-
-/** 5. 4-Band Linkwitz-Riley Frequency Stem Splitter (Sub/Bass, Low-Mid, Lead/Vocal Mid, Air/Drums) */
-export async function splitFrequencyBands(
-  source: AudioBuffer,
-): Promise<Array<{ id: string; label: string; rangeLabel: string; buffer: AudioBuffer }>> {
-  const sr = source.sampleRate;
-  const chCount = Math.max(1, Math.min(2, source.numberOfChannels));
-
-  const renderBand = async (lowHz: number | null, highHz: number | null) => {
-    const offline = new OfflineAudioContext(chCount, source.length, sr);
-    const src = offline.createBufferSource();
-    src.buffer = source;
-    let node: AudioNode = src;
-    if (lowHz) {
-      for (let i = 0; i < 2; i++) {
-        const hp = offline.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = lowHz;
-        hp.Q.value = Math.SQRT1_2;
-        node.connect(hp);
-        node = hp;
-      }
-    }
-    if (highHz) {
-      for (let i = 0; i < 2; i++) {
-        const lp = offline.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = highHz;
-        lp.Q.value = Math.SQRT1_2;
-        node.connect(lp);
-        node = lp;
-      }
-    }
-    node.connect(offline.destination);
-    src.start(0);
-    return offline.startRendering();
-  };
-
-  const [bass, lowMid, vocalMid, highs] = await Promise.all([
-    renderBand(null, 200),
-    renderBand(200, 1000),
-    renderBand(1000, 4500),
-    renderBand(4500, null),
-  ]);
-
-  return [
-    { id: 'bass', label: 'Sub & Bass', rangeLabel: '20 – 200 Hz', buffer: bass },
-    { id: 'lowmid', label: 'Body & Instruments', rangeLabel: '200 Hz – 1 kHz', buffer: lowMid },
-    { id: 'mid', label: 'Lead / Vocal Range', rangeLabel: '1 – 4.5 kHz', buffer: vocalMid },
-    { id: 'high', label: 'Air, Hats & Shimmer', rangeLabel: '4.5 – 20 kHz', buffer: highs },
-  ];
 }
 
 /** 6. Creative Audio FX Rack (Echo Delay, Chorus, Bitcrusher/Lo-Fi, Radio, Underwater, Tremolo) */
@@ -462,7 +323,7 @@ export async function applyCreativeFxRack(
   }
 
   src.start(0);
-  return offline.startRendering();
+  return limitBuffer(await offline.startRendering());
 }
 
 export interface SilenceRegion {

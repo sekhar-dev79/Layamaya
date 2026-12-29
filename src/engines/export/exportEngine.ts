@@ -9,6 +9,9 @@ import type {
 } from '@/types';
 import { audioEngine } from '@/engines/audio/audioEngine';
 import { analyzeAudioOffline } from '@/engines/analysis/offlineAnalyzer';
+import { getTrackBeats } from '@/engines/analysis/trackBeats';
+import type { BeatGrid } from '@/engines/analysis/beatGrid';
+import { usesSequence } from '@/engines/composition/vizSequence';
 import { AudioMetricsProcessor, createEmptyAnalysisFrame } from '@/engines/analysis/audioMetrics';
 import { CompositionEngine, type CompositionMediaCache } from '@/engines/composition/compositor';
 import { getVisualizerById } from '@/visualizers/registry';
@@ -27,6 +30,8 @@ import { convertWithFfmpeg } from './ffmpegConverter';
 export interface RunExportOptions {
   project: Project;
   audioBlob: Blob | null;
+  /** Library id of the song, so beat positions already found can be reused */
+  trackId?: string | null;
   trackMeta: { title: string; artist: string; album: string; duration: number };
   media: CompositionMediaCache;
   config: ExportConfig;
@@ -181,7 +186,7 @@ export async function exportSnapshotImage(options: {
 }
 
 export async function runVideoExport(opts: RunExportOptions): Promise<ExportResult> {
-  const { config, project, audioBlob, trackMeta, media, signal, onProgress, fileHandle } = opts;
+  const { config, project, audioBlob, trackId, trackMeta, media, signal, onProgress, fileHandle } = opts;
   const startedAt = performance.now();
 
   const report = (
@@ -211,13 +216,22 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
   report('loading-fonts', 'Waiting for fonts & visualizer modules...', 0.04);
   await ensureFontsReady();
   const has3D = project.layers.some(
-    (l) => l.visible && l.type === 'visualization' && getVisualizerById(l.pluginId).is3D,
+    (l) =>
+      l.visible &&
+      l.type === 'visualization' &&
+      [l.pluginId, ...(usesSequence(l) ? l.sequence.items.map((i) => i.pluginId) : [])].some((id) => getVisualizerById(id).is3D),
   );
   if (has3D) {
     await preloadThreeD();
   }
 
   if (signal.aborted) throw new Error('Export cancelled.');
+
+  const changesOnBeat = project.layers.some(
+    (l) => l.visible && l.type === 'visualization' && usesSequence(l) && l.sequence.trigger !== 'seconds',
+  );
+  if (changesOnBeat && audioBlob) report('loading-fonts', 'Finding the beats...', 0.05);
+  const beatGrid = changesOnBeat && audioBlob ? await getTrackBeats(trackId ?? 'export', async () => audioBlob) : null;
 
   const range = getSelectedRange(project, trackMeta.duration);
   const fps = config.fps;
@@ -274,6 +288,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
   if (probe.supported && probe.videoCodecString) {
     baseResult = await runWebCodecsOfflineExport({
       ...opts,
+      beatGrid,
       width,
       height,
       fps,
@@ -294,6 +309,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
     report('preflight', `${probe.reason ?? 'WebCodecs unavailable.'} Falling back to Real-Time Recording...`, 0.06);
     baseResult = await runMediaRecorderExport({
       ...opts,
+      beatGrid,
       width,
       height,
       fps,
@@ -341,6 +357,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
 }
 
 async function runWebCodecsOfflineExport(params: RunExportOptions & {
+  beatGrid: BeatGrid | null;
   width: number;
   height: number;
   fps: number;
@@ -355,6 +372,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
 }): Promise<ExportResult> {
   const {
     project,
+    beatGrid,
     audioBlob,
     trackMeta,
     media,
@@ -578,6 +596,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
         disableFlashing,
         showEditorOverlays: false,
         isExport: true,
+        beatGrid,
       });
 
       const timestampUs = Math.round((i * 1_000_000) / fps);
@@ -755,6 +774,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
 }
 
 async function runMediaRecorderExport(params: RunExportOptions & {
+  beatGrid: BeatGrid | null;
   width: number;
   height: number;
   fps: number;
@@ -765,6 +785,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
 }): Promise<ExportResult> {
   const {
     project,
+    beatGrid,
     audioBlob,
     trackMeta,
     media,
@@ -1051,6 +1072,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
         disableFlashing,
         showEditorOverlays: false,
         isExport: true,
+        beatGrid,
       });
 
       frameCount += 1;

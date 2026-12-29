@@ -67,6 +67,15 @@ function usePrefersReducedMotion() {
   return reduced;
 }
 
+const HOME_FADERS: Array<[string, number]> = [
+  ['Vocals', 0],
+  ['Drums', 82],
+  ['Bass', 70],
+  ['Guitar', 88],
+  ['Keys', 64],
+  ['Other', 76],
+];
+
 export function HomePage() {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -119,7 +128,7 @@ export function HomePage() {
     if (existing) {
       updateLayer(existing.id, (l) =>
         l.type === 'visualization'
-          ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig } }
+          ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig }, sequence: undefined }
           : l,
       );
       selectLayer(existing.id);
@@ -257,6 +266,31 @@ export function HomePage() {
         </div>
       </section>
 
+      <section className="home-section home-stems" aria-labelledby="home-karaoke">
+        <div>
+          <h2 id="home-karaoke">Take the singer out. Keep the band.</h2>
+          <p>
+            Karaoke Maker pulls a song apart into vocals, drums, bass, guitar, keys and everything else. Set each part
+            with its own fader, change the key to suit your voice, then save the mix.
+          </p>
+          <div className="home-stems-actions">
+            <Link to="/tools?tool=vocal-eq" className="home-stems-primary">Make a karaoke track</Link>
+            <Link to="/tools?tool=stem-splitter">Open the mixer</Link>
+          </div>
+        </div>
+        <ul className="home-faders" aria-hidden="true">
+          {HOME_FADERS.map(([label, level]) => (
+            <li key={label} data-off={level === 0 || undefined}>
+              <span className="home-fader">
+                <i style={{ height: `${level}%` }} />
+                <b style={{ bottom: `${level}%` }} />
+              </span>
+              <small>{label}</small>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <section className="home-section" aria-labelledby="home-tools">
         <div className="home-section-head">
           <h2 id="home-tools">Fix the audio first, if it needs it</h2>
@@ -305,9 +339,9 @@ export function HomePage() {
 
       <section className="home-section home-facts" aria-label="What you can make">
         <div>
-          <h2>Layer more than one look</h2>
+          <h2>Change the look on the beat</h2>
           <p>
-            Stack any of the {ALL_VISUALIZERS.length} styles with artwork, text, lyrics and shapes, then recolor
+            Pick a few styles for one spot and they take turns in time with the song. Or stack any of the {ALL_VISUALIZERS.length} styles with artwork, text, lyrics and shapes, then recolor
             everything with one of {VISUALIZATION_THEMES.length} themes.
           </p>
           <Link to="/gallery">Browse all styles</Link>

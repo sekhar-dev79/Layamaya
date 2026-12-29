@@ -3,6 +3,8 @@
  * Runs 100% in the browser using OfflineAudioContext and typed arrays — zero uploads required.
  */
 
+import { limitBuffer } from '@/engines/audio/limiter';
+
 export interface WavEncodeOptions {
   bitDepth?: 16 | 24;
   mono?: boolean;
@@ -264,7 +266,7 @@ export async function mixAudioTracks(
     pan.connect(offline.destination);
     src.start(Math.max(0, item.delaySec));
   }
-  return offline.startRendering();
+  return limitBuffer(await offline.startRendering());
 }
 
 /** 3. Audio Merger / Joiner with optional Crossfade */
@@ -384,7 +386,7 @@ export async function transformSpeedAndReverb(
   }
 
   src.start(0);
-  return offline.startRendering();
+  return limitBuffer(await offline.startRendering());
 }
 
 /** 6. Volume Boost, Peak Normalize, Limiter & Reverse */
@@ -415,144 +417,11 @@ export async function boostNormalizeReverse(
   const g = offline.createGain();
   g.gain.value = Math.min(4, linearGain);
   node.connect(g);
-  if (params.compress) {
-    const comp = offline.createDynamicsCompressor();
-    comp.threshold.value = -20;
-    comp.knee.value = 18;
-    comp.ratio.value = 6;
-    comp.attack.value = 0.005;
-    comp.release.value = 0.2;
-    g.connect(comp);
-    comp.connect(offline.destination);
-  } else {
-    g.connect(offline.destination);
-  }
+  g.connect(offline.destination);
   node.start(0);
-  return offline.startRendering();
-}
-
-import { spectralVocalProcess, type StereoProfile } from '@/engines/audio/spectralDsp';
-
-export interface VocalKaraokeParams {
-  mode: 'karaoke' | 'isolate' | 'enhance';
-  algorithm?: 'auto-stft' | 'mid-side' | 'formant-mono';
-  vocalSuppress: number; // 0..1
-  vocalPan?: number; // -0.6..+0.6 (0 = dead center)
-  keepBassHz: number; // 60..280 Hz crossover preserving kick & bass punch
-  vocalHighHz?: number; // 4500..12000 Hz
-  guideVocal: number; // 0..0.4 faint vocal guide bleed
-  stereoWidth: number; // 0..1
-  focusSharpness?: number; // 1..6
-  semitones: number; // -4..+4 (shifts key & playback rate slightly)
-  reverbMix: number; // 0..0.6
-  bassDb: number;
-  clarityDb: number;
-  trebleDb: number;
-}
-
-/**
- * 7. Pro STFT Spectral Karaoke Maker (azimuth-masked frequency-domain vocal removal/isolation
- *    with automatic mono formant-dip fallback, bass preservation, guide bleed, key shift, reverb & EQ).
- */
-export async function processVocalAndBass(
-  source: AudioBuffer,
-  params: VocalKaraokeParams,
-): Promise<{ buffer: AudioBuffer; profile: StereoProfile; usedFallback: boolean }> {
-  const sr = source.sampleRate;
-  const rate = Math.pow(2, Math.max(-4, Math.min(4, params.semitones)) / 12);
-  const tailSec = params.reverbMix > 0.02 ? 1.6 : 0.04;
-  const outFrames = Math.max(1, Math.ceil((source.duration / rate + tailSec) * sr));
-  const lSrc = source.getChannelData(0);
-  const rSrc = source.numberOfChannels > 1 ? source.getChannelData(1) : null;
-
-  let msL: Float32Array = lSrc;
-  let msR: Float32Array = rSrc ?? lSrc;
-  let profile: StereoProfile = {
-    channels: source.numberOfChannels,
-    midRms: 0,
-    sideRms: 0,
-    sideToMidRatio: 0,
-    correlation: 1,
-    isNearlyMono: !rSrc,
-    label: rSrc ? 'Stereo' : 'Mono',
-  };
-  let usedFallback = false;
-
-  if (params.mode !== 'enhance' && params.vocalSuppress > 0.01) {
-    const res = spectralVocalProcess(lSrc, rSrc, sr, {
-      mode: params.mode,
-      algorithm: params.algorithm ?? 'auto-stft',
-      strength: params.vocalSuppress,
-      vocalPan: params.vocalPan ?? 0,
-      keepBassHz: params.keepBassHz,
-      vocalHighHz: params.vocalHighHz ?? 7500,
-      guideVocal: params.guideVocal,
-      stereoWidth: params.stereoWidth,
-      focusSharpness: params.focusSharpness ?? 3.0,
-    });
-    msL = res.left;
-    msR = res.right;
-    profile = res.profile;
-    usedFallback = res.usedFallback;
-  }
-
-  const msBuf = new AudioBuffer({ length: source.length, numberOfChannels: 2, sampleRate: sr });
-  msBuf.getChannelData(0).set(msL);
-  msBuf.getChannelData(1).set(msR);
-
-  const offline = new OfflineAudioContext(2, outFrames, sr);
-  const fullSrc = offline.createBufferSource();
-  fullSrc.buffer = msBuf;
-  fullSrc.playbackRate.value = rate;
-
-  const bass = offline.createBiquadFilter();
-  bass.type = 'lowshelf';
-  bass.frequency.value = 120;
-  bass.gain.value = params.bassDb;
-
-  const clarity = offline.createBiquadFilter();
-  clarity.type = 'peaking';
-  clarity.frequency.value = 2800;
-  clarity.Q.value = 1.1;
-  clarity.gain.value = params.clarityDb;
-
-  const treble = offline.createBiquadFilter();
-  treble.type = 'highshelf';
-  treble.frequency.value = 9500;
-  treble.gain.value = params.trebleDb;
-
-  // Mild limiter so boosted bass/widened stereo never clips
-  const limiter = offline.createDynamicsCompressor();
-  limiter.threshold.value = -1.5;
-  limiter.knee.value = 6;
-  limiter.ratio.value = 12;
-  limiter.attack.value = 0.002;
-  limiter.release.value = 0.08;
-
-  fullSrc.connect(bass);
-  bass.connect(clarity);
-  clarity.connect(treble);
-
-  if (params.reverbMix > 0.02) {
-    const dry = offline.createGain();
-    dry.gain.value = 1 - params.reverbMix * 0.25;
-    const wet = offline.createGain();
-    wet.gain.value = params.reverbMix * 0.45;
-    const convolver = offline.createConvolver();
-    convolver.buffer = createReverbImpulse(offline, 1.8, 2.8);
-    treble.connect(dry);
-    dry.connect(limiter);
-    treble.connect(convolver);
-    convolver.connect(wet);
-    wet.connect(limiter);
-  } else {
-    treble.connect(limiter);
-  }
-  limiter.connect(offline.destination);
-
-  fullSrc.start(0);
-  const buffer = await offline.startRendering();
-  return { buffer, profile, usedFallback };
+  const rendered = await offline.startRendering();
+  // Louder without distortion: peaks are eased down instead of being chopped off
+  return params.compress ? limitBuffer(rendered, -0.5) : rendered;
 }
 
 /** 8. Ringtone & Seamless Loop Maker */
@@ -581,145 +450,4 @@ export function createRingtoneClip(
   const cfSamples = Math.round(params.loopCrossfadeSec * sr);
   const looped = trimmed.channels.map((ch) => applySeamlessLoopCrossfade(ch, cfSamples));
   return { channels: looped, sampleRate: sr, durationSec: (looped[0]?.length ?? 0) / sr };
-}
-
-/**
- * 9. True Binaural HRTF 8D / 16D Spatial Audio.
- * Collapses the song into a focused point source so the ENTIRE track orbits your head,
- * uses HRTF 3D positioning (Left -> Back -> Right -> Front + optional vertical wave),
- * applies rear-of-head pinna darkening when behind the listener, and keeps room reverb
- * focused so it never washes out the L↔R separation.
- */
-export async function transformSpatial8D(
-  source: AudioBuffer,
-  params: {
-    orbitHz: number;
-    panDepth: number;
-    elevation?: number; // 0 for 8D circle, 0.5..1 for 16D elevated wave
-    reverbMix: number;
-    bassBoostDb: number;
-    distance?: number; // 1.4..4.0 meters virtual room radius
-  },
-): Promise<AudioBuffer> {
-  const sr = source.sampleRate;
-  const tail = params.reverbMix > 0.02 ? 1.4 : 0.05;
-  const outDur = source.duration + tail;
-  const totalFrames = Math.ceil(outDur * sr);
-
-  // Focus stereo to mono point source so the entire track physically swings around L/R HRTF ears
-  const monoBuf = new AudioBuffer({ length: source.length, numberOfChannels: 1, sampleRate: sr });
-  const dst = monoBuf.getChannelData(0);
-  const l = source.getChannelData(0);
-  const r = source.numberOfChannels > 1 ? source.getChannelData(1) : null;
-  if (r) {
-    for (let i = 0; i < source.length; i++) dst[i] = (l[i] + r[i]) * 0.5;
-  } else {
-    dst.set(l);
-  }
-
-  const offline = new OfflineAudioContext(2, totalFrames, sr);
-  const src = offline.createBufferSource();
-  src.buffer = monoBuf;
-
-  const bass = offline.createBiquadFilter();
-  bass.type = 'lowshelf';
-  bass.frequency.value = 115;
-  bass.gain.value = params.bassBoostDb;
-
-  // Rear-of-head pinna darkening filter (18 kHz front -> 3.6 kHz behind listener)
-  const pinnaLp = offline.createBiquadFilter();
-  pinnaLp.type = 'lowpass';
-  pinnaLp.Q.value = 0.65;
-
-  const panner = offline.createPanner();
-  panner.panningModel = 'HRTF';
-  panner.distanceModel = 'inverse';
-  panner.refDistance = 1.2;
-  panner.maxDistance = 20;
-  panner.rolloffFactor = 0.55;
-
-  const orbitHz = Math.max(0.06, Math.min(0.65, params.orbitHz));
-  const depth = Math.max(0.25, Math.min(1.0, params.panDepth));
-  const elevation = Math.max(0, Math.min(1.0, params.elevation ?? 0));
-  const radius = Math.max(1.4, Math.min(4.0, params.distance ?? 2.2));
-
-  // Precompute silky-smooth 60 Hz AudioParam automation curves
-  const curveRate = 60;
-  const curveLen = Math.max(4, Math.ceil(outDur * curveRate));
-  const xCurve = new Float32Array(curveLen);
-  const yCurve = new Float32Array(curveLen);
-  const zCurve = new Float32Array(curveLen);
-  const lpCurve = new Float32Array(curveLen);
-
-  for (let i = 0; i < curveLen; i++) {
-    const t = (i / (curveLen - 1)) * outDur;
-    const theta = 2 * Math.PI * orbitHz * t;
-    const sinT = Math.sin(theta);
-    const cosT = Math.cos(theta);
-    xCurve[i] = sinT * radius * depth;
-    zCurve[i] = -cosT * radius; // start front (-z), sweep right (+x), behind (+z), left (-x)
-    yCurve[i] = Math.sin(theta * 2) * radius * 0.65 * elevation;
-    // When source is behind listener (cosT < 0), smoothly darken highs down to ~3.8 kHz
-    const backFactor = Math.max(0, -cosT);
-    lpCurve[i] = 18000 - backFactor * 14200 * depth;
-  }
-
-  panner.positionX.setValueCurveAtTime(xCurve, 0, outDur);
-  panner.positionY.setValueCurveAtTime(yCurve, 0, outDur);
-  panner.positionZ.setValueCurveAtTime(zCurve, 0, outDur);
-  pinnaLp.frequency.setValueCurveAtTime(lpCurve, 0, outDur);
-
-  // Subtle hard-panned stereo backup blend guarantees unmistakable L/R swing even on headphones/speakers
-  const hardPan = offline.createStereoPanner();
-  const panCurve = new Float32Array(curveLen);
-  for (let i = 0; i < curveLen; i++) {
-    const t = (i / (curveLen - 1)) * outDur;
-    panCurve[i] = Math.sin(2 * Math.PI * orbitHz * t) * Math.min(0.95, depth * 0.9);
-  }
-  hardPan.pan.setValueCurveAtTime(panCurve, 0, outDur);
-
-  const hrtfGain = offline.createGain();
-  hrtfGain.gain.value = 1.0;
-  const panGain = offline.createGain();
-  panGain.gain.value = 0.55;
-
-  const masterBus = offline.createGain();
-  masterBus.gain.value = 0.92;
-
-  const dry = offline.createGain();
-  dry.gain.value = 1;
-  const wet = offline.createGain();
-  wet.gain.value = Math.min(0.32, params.reverbMix * 0.45); // keep tight so orbit stays crystal clear!
-  const convolver = offline.createConvolver();
-  convolver.buffer = createReverbImpulse(offline, 1.5, 3.0);
-
-  const limiter = offline.createDynamicsCompressor();
-  limiter.threshold.value = -2;
-  limiter.knee.value = 8;
-  limiter.ratio.value = 10;
-  limiter.attack.value = 0.002;
-  limiter.release.value = 0.08;
-
-  src.connect(bass);
-  bass.connect(pinnaLp);
-  pinnaLp.connect(panner);
-  panner.connect(hrtfGain);
-  hrtfGain.connect(masterBus);
-
-  pinnaLp.connect(hardPan);
-  hardPan.connect(panGain);
-  panGain.connect(masterBus);
-
-  masterBus.connect(dry);
-  dry.connect(limiter);
-
-  if (params.reverbMix > 0.02) {
-    masterBus.connect(convolver);
-    convolver.connect(wet);
-    wet.connect(limiter);
-  }
-  limiter.connect(offline.destination);
-
-  src.start(0);
-  return offline.startRendering();
 }

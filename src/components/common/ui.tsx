@@ -23,7 +23,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         className={cn(
-          'inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
+          'ui-button inline-flex items-center justify-center gap-1.5 rounded-md font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:pointer-events-none disabled:opacity-45 cursor-pointer',
           variant === 'primary' && 'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)]',
           variant === 'secondary' && 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)] hover:bg-[var(--bg-hover)]',
           variant === 'outline' && 'bg-transparent text-[var(--text-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-hover)]',
@@ -80,7 +80,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
         aria-label={label}
         aria-pressed={active}
         className={cn(
-          'inline-flex items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none',
+          'ui-icon-button inline-flex items-center justify-center rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:pointer-events-none',
           active
             ? 'bg-[var(--accent)]/20 text-[var(--accent)] border border-[var(--accent)]/40'
             : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
@@ -138,7 +138,7 @@ export function SliderRow({
               const n = parseFloat(e.target.value);
               if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
             }}
-            className="w-14 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1 py-0.5 text-right font-mono text-[10px] text-[var(--text-primary)] tabular-nums"
+            className="ui-number w-14 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1 py-0.5 text-right font-mono text-[10px] text-[var(--text-primary)] tabular-nums"
           />
           {unit && <span className="text-[10px] text-[var(--text-muted)]">{unit}</span>}
           {defaultValue !== undefined && Math.abs(safeVal - defaultValue) > step * 0.5 && (
@@ -154,7 +154,7 @@ export function SliderRow({
         </div>
       </div>
       <RadixSlider.Root
-        className="relative flex h-4 w-full touch-none select-none items-center cursor-pointer"
+        className="ui-slider relative flex h-4 w-full touch-none select-none items-center cursor-pointer"
         min={min}
         max={max}
         step={step}
@@ -192,14 +192,14 @@ export function SwitchRow({ label, checked, description, onChange }: SwitchRowPr
         onCheckedChange={onChange}
         aria-label={label}
         className={cn(
-          'relative inline-flex h-4 w-8 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors',
+          'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors',
           checked ? 'bg-[var(--accent)]' : 'bg-[var(--bg-hover)]',
         )}
       >
         <RadixSwitch.Thumb
           className={cn(
-            'pointer-events-none block h-3 w-3 rounded-full bg-white shadow transition-transform translate-y-0.5',
-            checked ? 'translate-x-4' : 'translate-x-0.5',
+            'pointer-events-none block h-5 w-5 rounded-full bg-white shadow transition-transform translate-y-px',
+            checked ? 'translate-x-5' : 'translate-x-px',
           )}
         />
       </RadixSwitch.Root>

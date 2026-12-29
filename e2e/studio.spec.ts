@@ -107,10 +107,10 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
   }, { timeout: 10_000 });
   await page.screenshot({ path: 'test-results/04-export-verified.png' });
 
-  // 8. Navigate to Gallery page and confirm all 122 distinct visualizers are shown
+  // 8. Navigate to Gallery page and confirm all 136 distinct visualizers are shown
   await page.getByRole('button', { name: /Return to Editor/i }).click();
   await page.getByRole('link', { name: 'Gallery' }).first().click();
-  await expect(page.getByText(/122 distinct real-time algorithms/i)).toBeVisible();
+  await expect(page.getByText(/136 distinct real-time algorithms/i)).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/05-gallery.png' });
 

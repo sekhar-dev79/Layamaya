@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { audioJobs } from '@/engines/audio/audioJobs';
 import {
   ComplexFFT,
   detectStereoProfile,
@@ -8,7 +9,6 @@ import {
 import {
   detectSilences,
   removeSilences,
-  timeStretchChannel,
 } from '@/engines/audio/advancedAudioTools';
 
 function rms(arr: Float32Array, start = 0, end = arr.length): number {
@@ -198,15 +198,17 @@ describe('STFT Spectral DSP & Advanced Audio Tools', () => {
     expect(trimmed.durationSec).toBeLessThan(2.2);
   });
 
-  it('timeStretchChannel changes duration proportionally without dropping to silence', () => {
-    const sr = 8000;
-    const src = makeSine(440, sr, 8000, 0.5);
-    const slower = timeStretchChannel(src, 0.75, sr);
-    expect(slower.length).toBeGreaterThan(10000);
-    expect(rms(slower, 1000, slower.length - 1000)).toBeGreaterThan(0.2);
+  it('changes tempo and key independently without going silent', () => {
+    const sr = 44100;
+    const src = makeSine(440, sr, sr * 2, 0.5);
+    const slower = audioJobs.pitchTempo(src, src, sr, 0, 0.75).left;
+    expect(slower.length / sr).toBeCloseTo(2 / 0.75, 1);
+    expect(rms(slower, 5000, slower.length - 8000)).toBeGreaterThan(0.3);
 
-    const faster = timeStretchChannel(src, 1.5, sr);
-    expect(faster.length).toBeLessThan(6000);
-    expect(rms(faster, 500, faster.length - 500)).toBeGreaterThan(0.2);
+    const raised = audioJobs.pitchTempo(src, src, sr, 12, 1).left;
+    let crossings = 0;
+    for (let i = 10001; i < 50000; i++) if (raised[i - 1] < 0 && raised[i] >= 0) crossings++;
+    expect((crossings * sr) / 40000).toBeGreaterThan(860);
+    expect((crossings * sr) / 40000).toBeLessThan(900);
   });
 });

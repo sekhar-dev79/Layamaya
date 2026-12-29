@@ -198,7 +198,15 @@ export type BackgroundStyle =
   | 'light-cyber-blueprint'
   | 'light-holo-pearl'
   | 'light-terrazzo-modern'
-  | 'light-golden-silk';
+  | 'light-golden-silk'
+  | 'concert-haze-dark'
+  | 'vinyl-grooves-dark'
+  | 'sheet-music-dark'
+  | 'temple-glow-dark'
+  | 'neon-rain-dark'
+  | 'studio-foam-dark'
+  | 'light-sheet-music'
+  | 'light-raga-dawn';
 
 export interface BackgroundLayer extends BaseLayer {
   type: 'background';
@@ -223,6 +231,23 @@ export interface BackgroundLayer extends BaseLayer {
   videoMuted: boolean;
 }
 
+export interface VizSequenceItem {
+  pluginId: string;
+  config: Record<string, number | string | boolean>;
+}
+
+/** Lets one visualizer layer switch between several styles in time with the music. */
+export interface VizSequence {
+  enabled: boolean;
+  /** Styles shown after the layer's own style */
+  items: VizSequenceItem[];
+  trigger: 'beats' | 'big-hits' | 'seconds';
+  /** Change every N beats, hits or seconds */
+  every: number;
+  order: 'in-order' | 'shuffle' | 'back-and-forth';
+  transition: 'cut' | 'fade' | 'zoom';
+}
+
 export interface VisualizationLayer extends BaseLayer {
   type: 'visualization';
   pluginId: string;
@@ -236,6 +261,7 @@ export interface VisualizationLayer extends BaseLayer {
   glowColor?: string;
   shadowBlur: number;
   seed: number;
+  sequence?: VizSequence;
 }
 
 export type ImageMaskShape =

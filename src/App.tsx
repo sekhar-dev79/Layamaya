@@ -4,6 +4,7 @@ import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { TopToolbar } from '@/components/layout/TopToolbar';
 import { KeyboardShortcutsDialog } from '@/components/layout/KeyboardShortcutsDialog';
 import { MiniPlayerBar } from '@/components/audio/MiniPlayerBar';
+import { BottomNav } from '@/components/layout/BottomNav';
 import { ToastContainer } from '@/components/common/ToastContainer';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import { HomePage } from '@/pages/HomePage';
@@ -32,6 +33,9 @@ import {
 function AppShell() {
   const location = useLocation();
   const isStudio = location.pathname === '/studio' || location.pathname === '/editor';
+  const tool = new URLSearchParams(location.search).get('tool');
+  // The stem mixer has its own transport, so the song player steps aside
+  const isStemMixer = location.pathname === '/tools' && (tool === 'vocal-eq' || tool === 'stem-splitter');
   const hydrateSettings = useSettingsStore((s) => s.hydrate);
   const hydrateLibrary = useLibraryStore((s) => s.hydrate);
   const hydrateProjects = useProjectStore((s) => s.hydrate);
@@ -126,7 +130,8 @@ function AppShell() {
           <Route path="*" element={<StudioPage />} />
         </Routes>
       </ErrorBoundary>
-      {!isStudio && <MiniPlayerBar />}
+      {!isStudio && !isStemMixer && <MiniPlayerBar />}
+      {!isStudio && <BottomNav />}
       <KeyboardShortcutsDialog />
       <ToastContainer />
     </div>

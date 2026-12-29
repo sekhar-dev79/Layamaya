@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trash2, Download, Plus, LayoutTemplate } from 'lucide-react';
+import { Trash2, Download, Plus } from 'lucide-react';
+import { TemplatePreview } from '@/components/visualizer/CompositionPreview';
 import { BUILTIN_TEMPLATES } from '@/templates/builtinTemplates';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useEditorStore } from '@/stores/useEditorStore';
@@ -88,10 +89,8 @@ export function TemplatesPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((tpl) => (
             <div key={tpl.id} className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-              <div className="relative h-28 w-full" style={{ background: tpl.previewGradient }}>
-                <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                  <LayoutTemplate className="h-7 w-7 text-white/80" />
-                </div>
+              <div className="relative">
+                <TemplatePreview template={tpl} />
                 <div className="absolute top-2 right-2 flex gap-1">
                   {activeTemplateId === tpl.id && <Badge variant="accent">Active</Badge>}
                   <Badge>{tpl.recommendedAspectRatioId}</Badge>

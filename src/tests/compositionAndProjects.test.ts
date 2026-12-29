@@ -8,8 +8,8 @@ import { validateAndMigrateProject, validatePaletteImport } from '@/schemas/proj
 import { useProjectStore } from '@/stores/useProjectStore';
 
 describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
-  it('registers all 122 distinct visualizations with unique IDs and names', () => {
-    expect(ALL_VISUALIZERS.length).toBe(122);
+  it('registers all 136 distinct visualizations with unique IDs and names', () => {
+    expect(ALL_VISUALIZERS.length).toBe(136);
     const ids = new Set(ALL_VISUALIZERS.map((v) => v.id));
     expect(ids.size).toBe(ALL_VISUALIZERS.length);
     const names = new Set(ALL_VISUALIZERS.map((v) => v.name));
@@ -17,11 +17,11 @@ describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
     expect(ALL_VISUALIZERS.filter((v) => v.is3D).length).toBe(16);
   });
 
-  it('includes 52 unique visualization themes and 42 valid templates', () => {
-    expect(VISUALIZATION_THEMES.length).toBe(52);
-    expect(new Set(VISUALIZATION_THEMES.map((t) => t.id)).size).toBe(52);
-    expect(BUILTIN_TEMPLATES.length).toBe(42);
-    expect(new Set(BUILTIN_TEMPLATES.map((t) => t.id)).size).toBe(42);
+  it('includes 62 unique visualization themes and 56 valid templates', () => {
+    expect(VISUALIZATION_THEMES.length).toBe(62);
+    expect(new Set(VISUALIZATION_THEMES.map((t) => t.id)).size).toBe(62);
+    expect(BUILTIN_TEMPLATES.length).toBe(56);
+    expect(new Set(BUILTIN_TEMPLATES.map((t) => t.id)).size).toBe(56);
     const vizIds = new Set(ALL_VISUALIZERS.map((v) => v.id));
     const themeIds = new Set(VISUALIZATION_THEMES.map((t) => t.id));
     for (const tpl of BUILTIN_TEMPLATES) {
@@ -29,6 +29,7 @@ describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
       for (const layer of tpl.layers) {
         if (layer.type === 'visualization') {
           expect(vizIds.has(layer.pluginId)).toBe(true);
+          for (const item of layer.sequence?.items ?? []) expect(vizIds.has(item.pluginId)).toBe(true);
         }
       }
     }

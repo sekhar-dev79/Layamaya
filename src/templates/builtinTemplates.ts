@@ -5,15 +5,18 @@ import {
   DEFAULT_EXPORT_CONFIG,
   type BackgroundLayer,
   type BackgroundStyle,
+  type ColorPalette,
   type ImageLayer,
   type Layer,
   type Project,
   type ProjectTemplate,
   type TextLayer,
   type VisualizationLayer,
+  type VizSequence,
 } from '@/types';
 import { getThemeById } from '@/themes/visualizationThemes';
 import { getVisualizerById } from '@/visualizers/registry';
+import { mixHex } from '@/utils/color';
 import { createId } from '@/utils/random';
 
 const DEFAULT_FONT =
@@ -216,6 +219,15 @@ export function makeImageLayer(
   };
 }
 
+/** Gradient backgrounds stay close to the theme's base color so the visualizer keeps the spotlight. */
+export function backdropStops(palette: ColorPalette): Array<{ offset: number; color: string }> {
+  return [
+    { offset: 0, color: mixHex(palette.background, palette.primary, 0.3) },
+    { offset: 0.5, color: mixHex(palette.background, palette.secondary, 0.13) },
+    { offset: 1, color: palette.background },
+  ];
+}
+
 function buildTemplate(
   id: string,
   name: string,
@@ -233,7 +245,9 @@ function buildTemplate(
   } = {},
 ): ProjectTemplate {
   const theme = getThemeById(themeId);
-  const bg = makeBackgroundLayer(`${id}_bg`, bgStyle, theme.palette.background, theme.palette.gradient);
+  const bg = makeBackgroundLayer(`${id}_bg`, bgStyle, theme.palette.background, backdropStops(theme.palette));
+  const [ratioW, ratioH] = ratioId.split(':').map(Number);
+  const artistGap = ratioW > ratioH ? 0.085 : 0.055;
   const viz = makeVizLayer(`${id}_viz`, name, vizPluginId, {
     glowIntensity: theme.glowIntensity,
     glowColor: theme.glowColor,
@@ -267,7 +281,7 @@ function buildTemplate(
     glowIntensity: 0,
     transform: {
       x: 0.5,
-      y: (options.titleY ?? 0.78) + 0.055,
+      y: (options.titleY ?? 0.78) + artistGap,
       width: 0.8,
       height: 0.06,
       scale: 1,
@@ -301,7 +315,40 @@ function buildTemplate(
   };
 }
 
+function beatSequence(
+  pluginIds: string[],
+  trigger: VizSequence['trigger'],
+  every: number,
+  order: VizSequence['order'],
+  transition: VizSequence['transition'],
+): VizSequence {
+  return {
+    enabled: true,
+    trigger,
+    every,
+    order,
+    transition,
+    items: pluginIds.map((pluginId) => ({ pluginId, config: { ...getVisualizerById(pluginId).defaultConfig } })),
+  };
+}
+
 export const BUILTIN_TEMPLATES: ProjectTemplate[] = [
+  // Changes with the music: one spot on the canvas, several visualizers taking turns
+  buildTemplate('tpl-beat-festival', 'Festival Switch', 'Beat Switch', 'Lasers, crowd, speakers and stage light take turns every bar.', 'festival-mainstage', '9:16', 'concert-haze-dark', 'particles-laser-show', { vizOverrides: { sequence: beatSequence(['special-concert-crowd', 'special-speaker-stack', 'radial-double'], 'beats', 4, 'in-order', 'zoom') }, titleY: 0.84 }),
+  buildTemplate('tpl-beat-classical', 'Classical Ensemble', 'Beat Switch', 'Kolam, tabla, strings and lamps change every two bars.', 'carnatic-gold', '9:16', 'temple-glow-dark', 'radial-kolam', { vizOverrides: { sequence: beatSequence(['special-tabla', 'wave-string-pluck', 'special-diya-row'], 'beats', 8, 'in-order', 'fade') }, titleY: 0.84 }),
+  buildTemplate('tpl-beat-drop', 'Drop Changer', 'Beat Switch', 'A new look lands on every big hit in the song.', 'neon-cyberpunk', '9:16', 'neon-rain-dark', 'radial-circular-spectrum', { vizOverrides: { sequence: beatSequence(['special-speaker-stack', 'particles-explosion', 'grid-tunnel', 'radial-outward'], 'big-hits', 1, 'shuffle', 'zoom') }, titleY: 0.84 }),
+  buildTemplate('tpl-beat-instruments', 'Band Rotation', 'Beat Switch', 'Keys, headphones, meters and a record swap every bar.', 'jazz-club-brass', '16:9', 'vinyl-grooves-dark', 'special-piano-roll', { vizOverrides: { sequence: beatSequence(['special-headphones', 'special-vu-meters', 'radial-record-grooves'], 'beats', 4, 'in-order', 'fade') }, titleY: 0.12 }),
+  buildTemplate('tpl-beat-mono', 'Fast Cut Mono', 'Beat Switch', 'Hard cuts between clean monochrome shapes on every second beat.', 'minimal-monochrome', '1:1', 'solid', 'bars-center-out', { vizOverrides: { sequence: beatSequence(['radial-dot-spectrum', 'wave-classic', 'grid-squares', 'radial-outward'], 'beats', 2, 'shuffle', 'cut') }, titleY: 0.88 }),
+  // Music and performance looks
+  buildTemplate('tpl-tabla-solo', 'Tabla Solo', 'Classical', 'Two drum heads ringing under temple arches.', 'mridangam-clay', '1:1', 'temple-glow-dark', 'special-tabla', { titleY: 0.86 }),
+  buildTemplate('tpl-kolam-morning', 'Kolam Morning', 'Devotional', 'A glowing kolam over a soft sunrise.', 'studio-daylight', '9:16', 'light-raga-dawn', 'radial-kolam', { titleY: 0.82 }),
+  buildTemplate('tpl-diya-night', 'Festival of Lamps', 'Devotional', 'A row of diyas that lean and grow with the song.', 'devotional-saffron-gold', '16:9', 'temple-glow-dark', 'special-diya-row', { titleY: 0.14 }),
+  buildTemplate('tpl-piano-score', 'Piano on Paper', 'Classical', 'Rising piano notes over moving sheet music.', 'studio-daylight', '9:16', 'light-sheet-music', 'special-piano-roll', { titleY: 0.12 }),
+  buildTemplate('tpl-voice-story', 'Voice Note Story', 'Podcast', 'A clean scrolling voice wave for vocals and podcasts.', 'monsoon-raga', '9:16', 'studio-foam-dark', 'wave-voice-note', { titleY: 0.8 }),
+  buildTemplate('tpl-tube-meters', 'Tube Amp Meters', 'Retro', 'Warm analog needles for guitar and blues.', 'tube-amp', '16:9', 'studio-foam-dark', 'special-vu-meters', { titleY: 0.9 }),
+  buildTemplate('tpl-synth-sunset', 'Synth Sunset Drive', 'Retro', 'A striped sun over an endless neon road.', 'synthwave', '16:9', 'solid', 'radial-synth-sun', { titleY: 0.14 }),
+  buildTemplate('tpl-monsoon-notes', 'Monsoon Melody', 'Romantic', 'Floating notes in the rain for slow songs.', 'monsoon-raga', '9:16', 'neon-rain-dark', 'particles-note-rain', { titleY: 0.8 }),
+  buildTemplate('tpl-liquid-light', 'Liquid Light', 'Atmospheric', 'Slow glowing liquid layers for ambient and R&B.', 'qawwali-night', '9:16', 'solid', 'wave-liquid', { titleY: 0.2 }),
   buildTemplate('tpl-clean-reel', 'Clean Instagram Reel', 'Social Media', '9:16 circular purple/cyan spectrum with center artwork pulse and clean typography.', 'galaxy-purple', '9:16', 'radial-gradient', 'radial-circular-spectrum'),
   buildTemplate('tpl-minimal-bgm', 'Minimal Black BGM', 'BGM', 'Refined monochrome capsule equalizer on pure obsidian black for ambient tracks.', 'minimal-monochrome', '16:9', 'solid', 'bars-rounded'),
   buildTemplate('tpl-cinematic-gold', 'Cinematic Golden Spectrum', 'Cinematic', 'Warm gold mirrored spectrum bars framed in subtle vignette and grain.', 'cinematic-gold', '16:9', 'radial-gradient', 'bars-mirrored'),

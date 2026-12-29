@@ -31,7 +31,7 @@ export interface UserSettings {
 }
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
-  appTheme: 'layamaya-dark',
+  appTheme: 'raga-night',
   language: 'en',
   defaultAspectRatioId: '9:16',
   defaultExportResolution: { width: 1080, height: 1920 },
