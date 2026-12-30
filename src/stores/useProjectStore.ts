@@ -13,8 +13,7 @@ import type {
 } from '@/types';
 import {
   BUILTIN_TEMPLATES,
-  createDefaultProject,
-} from '@/templates/builtinTemplates';
+  createDefaultProject, backdropStops } from '@/templates/builtinTemplates';
 import { getThemeById } from '@/themes/visualizationThemes';
 import { db, getLastActiveProjectId, setLastActiveProjectId } from '@/services/storage/db';
 import { createId, createSeededRandom, randomSeed } from '@/utils/random';
@@ -383,6 +382,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
             cloned.name = currentViz.name;
             cloned.config = JSON.parse(JSON.stringify(currentViz.config)) as Record<string, string | number | boolean>;
             cloned.colorMode = currentViz.colorMode;
+            cloned.sequence = currentViz.sequence
+              ? (JSON.parse(JSON.stringify(currentViz.sequence)) as typeof currentViz.sequence)
+              : undefined;
           }
           if (keepTheme && currentViz && currentViz.type === 'visualization') {
             cloned.glowIntensity = currentViz.glowIntensity;
@@ -392,7 +394,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         }
         if (cloned.type === 'background' && keepTheme) {
           cloned.solidColor = nextPalette.background;
-          cloned.gradient = { ...cloned.gradient, stops: nextPalette.gradient.map((s) => ({ ...s })) };
+          cloned.gradient = { ...cloned.gradient, stops: backdropStops(nextPalette) };
         }
         if ((cloned.type === 'text' || cloned.type === 'watermark') && keepTheme && cloned.source === 'track-title') {
           cloned.color = nextPalette.text;

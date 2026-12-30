@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visualizer-studio-shell-v1';
+const CACHE_NAME = 'visualizer-studio-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -16,7 +16,10 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      Promise.all(keys
+          // The AI model and separated songs live in their own caches and must survive app updates
+          .filter((key) => key !== CACHE_NAME && !key.startsWith('layamaya-'))
+          .map((key) => caches.delete(key))),
     ).then(() => self.clients.claim()),
   );
 });
@@ -29,7 +32,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Never cache huge dynamic blobs or dev server HMR requests
-  if (url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/')) return;
+  if (url.pathname.startsWith('/@') || url.pathname.startsWith('/node_modules/') || url.pathname.startsWith('/__stems/')) return;
 
   // Navigation requests: network first with offline shell fallback
   if (request.mode === 'navigate') {

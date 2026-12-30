@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HardDrive, RotateCcw, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
-import type { AppThemeId, FftSize, PerformanceMode } from '@/types';
+import type { FftSize, PerformanceMode } from '@/types';
+import { ThemePicker } from '@/components/common/ThemePicker';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { audioEngine } from '@/engines/audio/audioEngine';
@@ -44,27 +45,8 @@ export function SettingsPage() {
 
         <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
           <SectionTitle>General</SectionTitle>
+          <ThemePicker value={settings.appTheme} onChange={(appTheme) => updateSettings({ appTheme })} />
           <div className="grid gap-3 sm:grid-cols-2">
-            <SelectRow<AppThemeId>
-              label="Application UI Theme"
-              value={settings.appTheme}
-              options={[
-                { label: 'Layamaya Dark — Dusk Violet (Default)', value: 'layamaya-dark' },
-                { label: 'Layamaya Light — Ivory & Violet', value: 'layamaya-light' },
-                { label: 'Layamaya Saffron — Night Temple (Dark)', value: 'layamaya-saffron-dark' },
-                { label: 'Layamaya Dawn — Cream & Saffron (Light)', value: 'layamaya-saffron-light' },
-                { label: 'Layamaya Lotus — Deep Teal (Dark)', value: 'layamaya-lotus-dark' },
-                { label: 'Layamaya Mist — Pearl & Peacock (Light)', value: 'layamaya-lotus-light' },
-                { label: 'Graphite', value: 'graphite' },
-                { label: 'Dark', value: 'dark' },
-                { label: 'AMOLED Black', value: 'amoled' },
-                { label: 'Midnight Blue', value: 'midnight' },
-                { label: 'Warm Neutral', value: 'warm-neutral' },
-                { label: 'Light', value: 'light' },
-                { label: 'System Default', value: 'system' },
-              ]}
-              onChange={(appTheme) => updateSettings({ appTheme })}
-            />
             <SelectRow<24 | 25 | 30 | 50 | 60>
               label="Default Export FPS"
               value={settings.defaultExportFps}

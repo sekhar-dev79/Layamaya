@@ -29,6 +29,9 @@ import {
 import { ASPECT_RATIO_PRESETS } from '@/config/app';
 import { computeAspectPresetDimensions } from '@/utils/dimensions';
 import { CompositionEngine, type CompositionMediaCache } from '@/engines/composition/compositor';
+import { usesSequence } from '@/engines/composition/vizSequence';
+import { getTrackBeats } from '@/engines/analysis/trackBeats';
+import type { BeatGrid } from '@/engines/analysis/beatGrid';
 import { audioEngine } from '@/engines/audio/audioEngine';
 import { playbackEngine } from '@/engines/playback/playbackEngine';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -244,6 +247,7 @@ export function StudioCanvas({
   const settingsRef = useRef(settings);
   const qualityRef = useRef(previewQuality);
   const exportOpenRef = useRef(exportDialogOpen);
+  const beatGridRef = useRef<BeatGrid | null>(null);
   projectRef.current = project;
   trackRef.current = activeTrack;
   selectedRef.current = selectedLayerIds;
@@ -263,6 +267,21 @@ export function StudioCanvas({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Beat positions are only worked out when a layer actually changes style on the beat
+  const needsBeats = project.layers.some((l) => l.type === 'visualization' && usesSequence(l) && l.sequence.trigger !== 'seconds');
+  const activeId = activeTrack?.id;
+  useEffect(() => {
+    beatGridRef.current = null;
+    if (!needsBeats || !activeId) return;
+    let cancelled = false;
+    void getTrackBeats(activeId, () => useLibraryStore.getState().getTrackBlob(activeId)).then((grid) => {
+      if (!cancelled) beatGridRef.current = grid;
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsBeats, activeId]);
 
   // Preload track artwork into ImageBitmap/HTMLImageElement
   useEffect(() => {
@@ -406,6 +425,7 @@ export function StudioCanvas({
         selectedLayerIds: selectedRef.current,
         showEditorOverlays: true,
         isExport: false,
+        beatGrid: playing ? beatGridRef.current : null,
       });
 
       // Throttled FPS & BPM telemetry (~2 Hz, never 60 Hz!)
@@ -435,7 +455,7 @@ export function StudioCanvas({
   }, [setPlaybackTelemetry]);
 
   // Calculate display box matching exact aspect ratio
-  const pad = fullscreenPreview ? 24 : 36;
+  const pad = fullscreenPreview ? 24 : containerSize.w < 640 ? 12 : 36;
   const availW = Math.max(120, containerSize.w - pad * 2);
   const availH = Math.max(120, containerSize.h - pad * 2);
   const ratio = project.canvas.width / Math.max(1, project.canvas.height);
@@ -812,7 +832,7 @@ export function StudioCanvas({
           project.layers.find((l) => l.type === 'visualization');
         if (e.shiftKey && activeViz && activeViz.type === 'visualization') {
           updateLayer(activeViz.id, (l) =>
-            l.type === 'visualization' ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig } } : l,
+            l.type === 'visualization' ? { ...l, pluginId: plugin.id, name: plugin.name, config: { ...plugin.defaultConfig }, sequence: undefined } : l,
           );
           selectLayer(activeViz.id, false, true);
           pushToast({ kind: 'success', title: `Replaced style with "${plugin.name}"` });
@@ -1370,7 +1390,7 @@ export function StudioCanvas({
       )}
 
       {/* Subtle Floating Canvas Controls Bar (includes mobile Aspect Ratio selector!) */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)]">
+      <div data-canvas-bar className="flex flex-wrap items-center justify-between gap-1.5 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 text-[10px] text-[var(--text-secondary)]">
         <div className="flex items-center gap-1.5 font-mono tabular-nums">
           <select
             aria-label="Canvas aspect ratio"
@@ -1396,7 +1416,7 @@ export function StudioCanvas({
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-lg:hidden">
           <IconButton
             label="Toggle grid overlay"
             size="xs"

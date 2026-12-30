@@ -7,6 +7,8 @@ import {
   RectangleHorizontal,
   Sliders,
   X,
+  Pause,
+  Play,
   Grid3x3,
   Shield,
 } from 'lucide-react';
@@ -16,12 +18,12 @@ import { StudioCanvas } from '@/components/visualizer/StudioCanvas';
 import { WaveformTimeline } from '@/components/audio/WaveformTimeline';
 import { LeftSidebar } from '@/components/editor/LeftSidebar';
 import { PropertyInspector } from '@/components/editor/PropertyInspector';
-import { ActiveRecipeBar } from '@/components/editor/ActiveRecipeBar';
 import { ExportDialog } from '@/components/export/ExportDialog';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
 import type { CompositionMediaCache } from '@/engines/composition/compositor';
 import { useEditorStore, type LeftSidebarTab, type MobileTab } from '@/stores/useEditorStore';
 import { useProjectStore } from '@/stores/useProjectStore';
+import { playbackEngine } from '@/engines/playback/playbackEngine';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { Button, cn } from '@/components/common/ui';
 
@@ -149,6 +151,7 @@ export function StudioPage() {
   const setRightWidth = useEditorStore((s) => s.setRightWidth);
   const mobileTab = useEditorStore((s) => s.mobileTab);
   const setMobileTab = useEditorStore((s) => s.setMobileTab);
+  const isPlaying = useEditorStore((s) => s.isPlaying);
   const leftTab = useEditorStore((s) => s.leftTab);
   const setLeftTab = useEditorStore((s) => s.setLeftTab);
 
@@ -219,7 +222,7 @@ export function StudioPage() {
         )}
 
         {/* Center Preview Canvas */}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className={cn('flex min-w-0 flex-1 flex-col overflow-hidden', mobileSheetOpen && 'max-lg:pb-5 max-lg:[&_[data-canvas-bar]]:hidden')}>
           <ErrorBoundary fallbackTitle="Canvas preview error">
             <StudioCanvas onMediaCacheReady={handleMediaReady} onOpenInspector={handleOpenInspector} />
           </ErrorBoundary>
@@ -245,28 +248,36 @@ export function StudioPage() {
       </div>
 
       {/* Bottom Audio Waveform Timeline */}
-      <ErrorBoundary fallbackTitle="Timeline error">
-        <WaveformTimeline />
-      </ErrorBoundary>
+      <div className={cn(mobileSheetOpen && 'max-lg:hidden')}>
+        <ErrorBoundary fallbackTitle="Timeline error">
+          <WaveformTimeline />
+        </ErrorBoundary>
+      </div>
 
-      {/* Mobile Bottom Sheet Editor (100% Desktop Feature Parity + Aspect Ratio!) */}
+      {/* Phone editor sheet. It shares the screen with the canvas, so every change is visible as you make it */}
       {mobileSheetOpen && (
-        <div className="fixed inset-x-0 bottom-15 z-40 flex h-[60vh] max-h-[540px] flex-col overflow-hidden rounded-t-2xl border-t border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl lg:hidden">
-          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
+        <div className="relative z-40 -mt-5 flex h-[54dvh] shrink-0 flex-col overflow-hidden rounded-t-3xl border-t border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl lg:hidden">
+          <div className="flex items-center justify-between pt-1 pr-1 pl-4">
             <div className="flex items-center gap-2">
-              <span className="h-1 w-8 rounded-full bg-[var(--border-strong)]" />
-              <span className="text-xs font-semibold capitalize text-[var(--text-primary)]">{mobileTab}</span>
+              <span className="text-base font-semibold capitalize text-[var(--text-primary)]">{mobileTab}</span>
             </div>
+            <button
+              type="button"
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              onClick={() => void playbackEngine.togglePlay()}
+              className="ml-auto flex h-11 w-11 items-center justify-center rounded-full text-[var(--accent)] cursor-pointer"
+            >
+              {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+            </button>
             <button
               type="button"
               aria-label="Close panel"
               onClick={() => setMobileSheetOpen(false)}
-              className="rounded-md p-1.5 hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
-          <ActiveRecipeBar compact />
           <div className="flex gap-1 overflow-x-auto border-b border-[var(--border-subtle)] bg-[var(--bg-app)]/60 px-2 py-1.5">
             {SHEET_QUICK_TOOLS.map((tool) => {
               const active =
@@ -289,7 +300,7 @@ export function StudioPage() {
                     }
                   }}
                   className={cn(
-                    'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-medium cursor-pointer transition-colors',
+                    'min-h-9 shrink-0 rounded-full px-3.5 text-xs font-medium cursor-pointer transition-colors',
                     active
                       ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                       : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
@@ -315,7 +326,7 @@ export function StudioPage() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile studio navigation"
-        className="flex h-15 shrink-0 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 lg:hidden"
+        className="flex h-[calc(4.25rem+env(safe-area-inset-bottom))] shrink-0 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {[
           { id: 'audio' as MobileTab, label: 'Audio', icon: Music },
@@ -333,11 +344,13 @@ export function StudioPage() {
               type="button"
               onClick={() => openMobileTab(item.id)}
               className={cn(
-                'flex min-w-[48px] flex-col items-center gap-0.5 rounded-lg px-2 py-1.5 text-[10px] font-medium cursor-pointer transition-colors',
-                active ? 'bg-[var(--accent)]/15 text-[var(--accent)]' : 'text-[var(--text-muted)]',
+                'flex flex-1 flex-col items-center gap-1 text-xs font-medium cursor-pointer',
+                active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]',
               )}
             >
-              <Icon className="h-4 w-4" />
+              <span className={cn('flex h-8 w-13 items-center justify-center rounded-full', active && 'bg-[var(--accent)]/25 text-[var(--accent)]')}>
+                <Icon className="h-5 w-5" />
+              </span>
               <span>{item.label}</span>
             </button>
           );

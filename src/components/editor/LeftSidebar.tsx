@@ -51,6 +51,9 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { VisualizerMiniPreview } from '@/components/visualizer/VisualizerMiniPreview';
+import { BackgroundPreview, TemplatePreview } from '@/components/visualizer/CompositionPreview';
+import { SequencePanel } from '@/components/editor/SequencePanel';
+import { DEFAULT_SEQUENCE } from '@/engines/composition/vizSequence';
 import { Button, IconButton, SectionTitle, SliderRow, SwitchRow, SelectRow, Badge, cn } from '@/components/common/ui';
 import { AudioFxDialog } from '@/components/audio/AudioFxPopover';
 import { formatTime, formatBytes } from '@/utils/format';
@@ -113,7 +116,7 @@ export function LeftSidebar({ hideRailAndRecipe = false }: { hideRailAndRecipe?:
       {/* Active Tool Panel */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {!hideRailAndRecipe && <ActiveRecipeBar />}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2">
+        <div className={cn('flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2', hideRailAndRecipe && 'hidden')}>
           <h2 className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
             {TABS.find((t) => t.id === leftTab)?.label}
           </h2>
@@ -383,7 +386,7 @@ function AudioPanel() {
                 setVisibleLimit(80);
               }}
               className={cn(
-                'rounded px-2 py-0.5 font-medium cursor-pointer',
+                'rounded px-2 py-0.5 font-medium cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
                 sourceFilter === key
                   ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                   : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
@@ -550,6 +553,20 @@ function StylesPanel() {
   const applyPlugin = (pluginId: string) => {
     const found = ALL_VISUALIZERS.find((v) => v.id === pluginId);
     if (!found) return;
+    if (activeVizLayer && activeVizLayer.type === 'visualization' && activeVizLayer.sequence?.enabled) {
+      // Building a beat sequence: tapping a style adds it, tapping it again takes it out
+      updateLayer(activeVizLayer.id, (l) => {
+        if (l.type !== 'visualization') return l;
+        const sequence = l.sequence ?? DEFAULT_SEQUENCE;
+        if (found.id === l.pluginId) return l;
+        const has = sequence.items.some((i) => i.pluginId === found.id);
+        const items = has
+          ? sequence.items.filter((i) => i.pluginId !== found.id)
+          : [...sequence.items, { pluginId: found.id, config: { ...found.defaultConfig } }];
+        return { ...l, sequence: { ...sequence, items } };
+      });
+      return;
+    }
     if (activeVizLayer && activeVizLayer.type === 'visualization') {
       updateLayer(activeVizLayer.id, (l) =>
         l.type === 'visualization'
@@ -590,9 +607,7 @@ function StylesPanel() {
 
   return (
     <div className="space-y-2.5">
-      <div className="rounded-md border border-violet-500/20 bg-violet-500/8 px-2 py-1.5 text-[10px] text-[var(--text-secondary)]">
-        Tap a card to swap the selected visualizer, or tap <strong className="text-[var(--text-primary)]">+</strong> to stack <strong className="text-[var(--text-primary)]">multiple styles</strong> on one canvas.
-      </div>
+      {activeVizLayer?.type === 'visualization' && <SequencePanel layer={activeVizLayer} />}
 
       {/* Active visualizer layers on canvas */}
       {vizLayers.length > 0 && (
@@ -691,7 +706,7 @@ function StylesPanel() {
           type="button"
           onClick={() => setCat('all')}
           className={cn(
-            'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer',
+            'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5',
             cat === 'all' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
           )}
         >
@@ -703,7 +718,7 @@ function StylesPanel() {
             type="button"
             onClick={() => setCat(c.id)}
             className={cn(
-              'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer',
+              'rounded px-2 py-0.5 text-[10px] font-medium cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5',
               cat === c.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
@@ -714,7 +729,11 @@ function StylesPanel() {
 
       <div className="grid grid-cols-2 gap-2">
         {plugins.map((plugin) => {
-          const isCurrent = activeVizLayer?.type === 'visualization' && activeVizLayer.pluginId === plugin.id;
+          const isMain = activeVizLayer?.type === 'visualization' && activeVizLayer.pluginId === plugin.id;
+          const sequence = activeVizLayer?.type === 'visualization' && activeVizLayer.sequence?.enabled ? activeVizLayer.sequence : null;
+          const place = !sequence ? 0 : isMain ? 1 : sequence.items.findIndex((i) => i.pluginId === plugin.id) + 2;
+          const inSequence = place > (isMain ? 0 : 1);
+          const isCurrent = isMain || inSequence;
           return (
             <div
               key={plugin.id}
@@ -743,12 +762,17 @@ function StylesPanel() {
                   height={90}
                   className="h-full w-full block"
                 />
+                {inSequence && (
+                  <span className="absolute bottom-1 left-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-xs font-bold text-[var(--accent-fg)]">
+                    {place}
+                  </span>
+                )}
                 {plugin.is3D && (
                   <span className="absolute top-1 left-1 rounded bg-black/75 px-1 py-0.5 text-[8px] font-bold text-cyan-300">
                     3D
                   </span>
                 )}
-                <button
+                {!sequence && <button
                   type="button"
                   title={`Stack "${plugin.name}" as extra visualizer`}
                   aria-label={`Add ${plugin.name} layer`}
@@ -759,7 +783,7 @@ function StylesPanel() {
                   className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded bg-black/75 text-white hover:bg-[var(--accent)] cursor-pointer transition-colors"
                 >
                   <Plus className="h-3 w-3" />
-                </button>
+                </button>}
               </div>
               <div className="bg-[var(--bg-elevated)] px-1.5 py-1">
                 <div className="truncate text-[10px] font-medium text-[var(--text-primary)]">{plugin.name}</div>
@@ -781,8 +805,8 @@ function TemplatesPanel() {
   const [name, setName] = useState('');
   const [query, setQuery] = useState('');
   const [cat, setCat] = useState('All');
-  const [keepStyle, setKeepStyle] = useState(true);
-  const [keepTheme, setKeepTheme] = useState(true);
+  const [keepStyle, setKeepStyle] = useState(false);
+  const [keepTheme, setKeepTheme] = useState(false);
 
   const all = [...customTemplates, ...BUILTIN_TEMPLATES];
   const categories = ['All', ...Array.from(new Set(all.map((t) => t.category)))];
@@ -842,7 +866,7 @@ function TemplatesPanel() {
             type="button"
             onClick={() => setCat(c)}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer',
+              'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
               cat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
@@ -895,7 +919,7 @@ function TemplatesPanel() {
                 isActive ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/45' : 'border-[var(--border-subtle)] hover:border-[var(--accent)]/60',
               )}
             >
-              <div className="h-9 w-full" style={{ background: tpl.previewGradient }} />
+              <TemplatePreview template={tpl} />
               <div className="p-2">
                 <div className="flex items-center justify-between gap-1">
                   <span className="truncate text-xs font-medium text-[var(--text-primary)]">{tpl.name}</span>
@@ -914,31 +938,39 @@ function TemplatesPanel() {
   );
 }
 
-const SOCIAL_BG_SWATCHES: Array<{ style: BackgroundStyle; label: string; polarity: 'dark' | 'light'; preview: string }> = [
-  { style: 'obsidian-liquid-gold', label: 'Liquid Gold', polarity: 'dark', preview: 'linear-gradient(135deg, #090708 0%, #3d280f 48%, #f59e0b 54%, #080607 100%)' },
-  { style: 'holographic-silk-dark', label: 'Holo Silk', polarity: 'dark', preview: 'linear-gradient(125deg, #070510 0%, #7c3aed 34%, #ec4899 56%, #06b6d4 82%, #070510 100%)' },
-  { style: 'prism-refraction-dark', label: 'Prism Rays', polarity: 'dark', preview: 'linear-gradient(115deg, #05060f 0%, #38bdf8 38%, #e879f9 58%, #fbbf24 76%, #05060f 100%)' },
-  { style: 'cyber-tunnel-grid', label: 'Cyber Matrix', polarity: 'dark', preview: 'radial-gradient(circle at 50% 45%, #22d3ee33, #0c0b24 52%, #040511 100%)' },
-  { style: 'chromatic-smoke-dark', label: 'Chroma Smoke', polarity: 'dark', preview: 'radial-gradient(circle at 30% 35%, #7c3aed, #ec489955 50%, #06b6d444 75%, #06050a 100%)' },
-  { style: 'midnight-voronoi-dark', label: 'Crystal Mesh', polarity: 'dark', preview: 'linear-gradient(135deg, #060814 0%, #312e81 50%, #0f172a 100%)' },
-  { style: 'cyber-circuit', label: 'Cyber Circuit', polarity: 'dark', preview: 'radial-gradient(circle at 30% 30%, #1e1b4b, #04060e)' },
-  { style: 'liquid-marble-dark', label: 'Liquid Marble', polarity: 'dark', preview: 'linear-gradient(135deg, #08060e 0%, #3b1d5e 50%, #0d3a4b 100%)' },
-  { style: 'glass-prism-dark', label: 'Glass Prisms', polarity: 'dark', preview: 'linear-gradient(120deg, #070812, #252042, #0b2238)' },
-  { style: 'stage-horizon-dark', label: 'Sunset Horizon', polarity: 'dark', preview: 'linear-gradient(180deg, #070412 0%, #ec4899 58%, #0b0414 62%, #030206 100%)' },
-  { style: 'velvet-nebula', label: 'Velvet Nebula', polarity: 'dark', preview: 'radial-gradient(circle at 60% 40%, #7c3aed, #1e1038 55%, #05030b)' },
-  { style: 'carbon-weave', label: 'Carbon Weave', polarity: 'dark', preview: 'repeating-linear-gradient(45deg, #16181f 0 6px, #0b0c10 6px 12px)' },
-  { style: 'light-liquid-marble', label: 'Liquid Marble', polarity: 'light', preview: 'linear-gradient(135deg, #fcfaf7 0%, #ddd6fe 42%, #fbcfe8 68%, #bae6fd 100%)' },
-  { style: 'light-prism-crystal', label: 'Prism Glass', polarity: 'light', preview: 'linear-gradient(120deg, #f8f9fc 0%, #a5f3fc 38%, #fbcfe8 65%, #fde68a 100%)' },
-  { style: 'light-cyber-blueprint', label: 'Cyber Grid', polarity: 'light', preview: 'linear-gradient(135deg, #f3f7fd 0%, #c7d2fe 55%, #a5f3fc 100%)' },
-  { style: 'light-holo-pearl', label: 'Holo Pearl', polarity: 'light', preview: 'linear-gradient(135deg, #fdfbff 0%, #e9d5ff 35%, #fbcfe8 68%, #a7f3d0 100%)' },
-  { style: 'light-terrazzo-modern', label: 'Terrazzo', polarity: 'light', preview: 'linear-gradient(135deg, #faf6f0 0%, #f7bfd4 45%, #f6d5a3 75%, #bae0f5 100%)' },
-  { style: 'light-golden-silk', label: 'Golden Silk', polarity: 'light', preview: 'linear-gradient(135deg, #fffdf9 0%, #fde68a 52%, #f5e6cf 100%)' },
-  { style: 'light-alabaster', label: 'Silk Alabaster', polarity: 'light', preview: 'linear-gradient(135deg, #fcfbfe, #efe8fa, #e7e1f4)' },
-  { style: 'light-pastel-aurora', label: 'Pastel Aurora', polarity: 'light', preview: 'linear-gradient(135deg, #ede9fe, #fce7f3, #e0f2fe)' },
-  { style: 'light-editorial-grid', label: 'Editorial Grid', polarity: 'light', preview: 'linear-gradient(0deg, #faf7f2, #f1ece3)' },
-  { style: 'light-marble-paper', label: 'Marble Paper', polarity: 'light', preview: 'linear-gradient(135deg, #faf8f5, #e2e8f0, #f5efe6)' },
-  { style: 'light-sunburst', label: 'Soft Sunburst', polarity: 'light', preview: 'radial-gradient(circle at 50% 45%, #fef3c7, #fff9f0)' },
-  { style: 'light-minimal-waves', label: 'Minimal Waves', polarity: 'light', preview: 'linear-gradient(180deg, #f3f7fb 0%, #dbeafe 65%, #e9d5ff 100%)' },
+const SOCIAL_BG_SWATCHES: Array<{ style: BackgroundStyle; label: string; polarity: 'dark' | 'light' }> = [
+  { style: 'concert-haze-dark', label: 'Concert Haze', polarity: 'dark' },
+  { style: 'vinyl-grooves-dark', label: 'Vinyl Grooves', polarity: 'dark' },
+  { style: 'sheet-music-dark', label: 'Sheet Music', polarity: 'dark' },
+  { style: 'temple-glow-dark', label: 'Temple Glow', polarity: 'dark' },
+  { style: 'neon-rain-dark', label: 'Neon Rain', polarity: 'dark' },
+  { style: 'studio-foam-dark', label: 'Studio Foam', polarity: 'dark' },
+  { style: 'light-sheet-music', label: 'Score Paper', polarity: 'light' },
+  { style: 'light-raga-dawn', label: 'Raga Dawn', polarity: 'light' },
+  { style: 'obsidian-liquid-gold', label: 'Liquid Gold', polarity: 'dark' },
+  { style: 'holographic-silk-dark', label: 'Holo Silk', polarity: 'dark' },
+  { style: 'prism-refraction-dark', label: 'Prism Rays', polarity: 'dark' },
+  { style: 'cyber-tunnel-grid', label: 'Cyber Matrix', polarity: 'dark' },
+  { style: 'chromatic-smoke-dark', label: 'Chroma Smoke', polarity: 'dark' },
+  { style: 'midnight-voronoi-dark', label: 'Crystal Mesh', polarity: 'dark' },
+  { style: 'cyber-circuit', label: 'Cyber Circuit', polarity: 'dark' },
+  { style: 'liquid-marble-dark', label: 'Liquid Marble', polarity: 'dark' },
+  { style: 'glass-prism-dark', label: 'Glass Prisms', polarity: 'dark' },
+  { style: 'stage-horizon-dark', label: 'Sunset Horizon', polarity: 'dark' },
+  { style: 'velvet-nebula', label: 'Velvet Nebula', polarity: 'dark' },
+  { style: 'carbon-weave', label: 'Carbon Weave', polarity: 'dark' },
+  { style: 'light-liquid-marble', label: 'Liquid Marble', polarity: 'light' },
+  { style: 'light-prism-crystal', label: 'Prism Glass', polarity: 'light' },
+  { style: 'light-cyber-blueprint', label: 'Cyber Grid', polarity: 'light' },
+  { style: 'light-holo-pearl', label: 'Holo Pearl', polarity: 'light' },
+  { style: 'light-terrazzo-modern', label: 'Terrazzo', polarity: 'light' },
+  { style: 'light-golden-silk', label: 'Golden Silk', polarity: 'light' },
+  { style: 'light-alabaster', label: 'Silk Alabaster', polarity: 'light' },
+  { style: 'light-pastel-aurora', label: 'Pastel Aurora', polarity: 'light' },
+  { style: 'light-editorial-grid', label: 'Editorial Grid', polarity: 'light' },
+  { style: 'light-marble-paper', label: 'Marble Paper', polarity: 'light' },
+  { style: 'light-sunburst', label: 'Soft Sunburst', polarity: 'light' },
+  { style: 'light-minimal-waves', label: 'Minimal Waves', polarity: 'light' },
 ];
 
 function BackgroundPanel() {
@@ -1027,7 +1059,7 @@ function BackgroundPanel() {
             type="button"
             onClick={() => setCanvasPolarity('dark')}
             className={cn(
-              'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer',
+              'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
               !isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
@@ -1037,7 +1069,7 @@ function BackgroundPanel() {
             type="button"
             onClick={() => setCanvasPolarity('light')}
             className={cn(
-              'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer',
+              'rounded px-2 py-1 text-[10px] font-semibold cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
               isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
@@ -1049,7 +1081,7 @@ function BackgroundPanel() {
       {/* Curated Social-Media Quick Swatches */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Unique Social BGs (24)</span>
+          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Backgrounds ({SOCIAL_BG_SWATCHES.length})</span>
           <div className="flex gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[9px]">
             {(['all', 'dark', 'light'] as const).map((f) => (
               <button
@@ -1057,7 +1089,7 @@ function BackgroundPanel() {
                 type="button"
                 onClick={() => setSwatchFilter(f)}
                 className={cn(
-                  'rounded px-1.5 py-0.5 font-medium capitalize cursor-pointer',
+                  'rounded px-1.5 py-0.5 font-medium capitalize cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
                   swatchFilter === f ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]',
                 )}
               >
@@ -1066,7 +1098,7 @@ function BackgroundPanel() {
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 max-h-[264px] overflow-y-auto pr-0.5">
+        <div className="grid grid-cols-3 gap-1.5 pr-0.5">
           {SOCIAL_BG_SWATCHES.filter((sw) => swatchFilter === 'all' || sw.polarity === swatchFilter).map((sw) => {
             const active = bg.style === sw.style;
             return (
@@ -1083,7 +1115,7 @@ function BackgroundPanel() {
                   active ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/60' : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]',
                 )}
               >
-                <div className="h-9 w-full" style={{ background: sw.preview }} />
+                <BackgroundPreview style={sw.style} palette={project.palette} />
                 <div
                   className={cn(
                     'truncate px-1 py-0.5 text-[9px] font-medium',
@@ -1112,6 +1144,14 @@ function BackgroundPanel() {
           { label: 'Blurred Artwork', value: 'blurred-artwork' },
           { label: 'Uploaded Image', value: 'image' },
           { label: 'Uploaded Video (Muted)', value: 'video' },
+          { label: 'Dark · Concert Haze', value: 'concert-haze-dark' },
+          { label: 'Dark · Vinyl Grooves', value: 'vinyl-grooves-dark' },
+          { label: 'Dark · Sheet Music', value: 'sheet-music-dark' },
+          { label: 'Dark · Temple Glow', value: 'temple-glow-dark' },
+          { label: 'Dark · Neon Rain', value: 'neon-rain-dark' },
+          { label: 'Dark · Studio Foam', value: 'studio-foam-dark' },
+          { label: 'Light · Score Paper', value: 'light-sheet-music' },
+          { label: 'Light · Raga Dawn', value: 'light-raga-dawn' },
           { label: 'Dark · Liquid Gold Marble', value: 'obsidian-liquid-gold' },
           { label: 'Dark · Holographic Silk', value: 'holographic-silk-dark' },
           { label: 'Dark · Prism Refraction Rays', value: 'prism-refraction-dark' },
@@ -1923,7 +1963,7 @@ function ThemesAndPresetsPanel() {
             type="button"
             onClick={() => setThemeCat(c)}
             className={cn(
-              'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer',
+              'rounded px-1.5 py-0.5 text-[9px] font-medium cursor-pointer max-lg:min-h-9 max-lg:rounded-full max-lg:px-3.5 max-lg:text-xs',
               themeCat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >

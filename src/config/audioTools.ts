@@ -62,12 +62,12 @@ export const AUDIO_TOOL_CATEGORIES: AudioToolCategory[] = [
 
 export const AUDIO_TOOL_LIST: AudioToolDef[] = [
   { id: 'trim', title: 'Cut & Trim', shortDesc: 'Drag cut lines on the waveform to keep or remove any part, then add fades.', badge: 'Visual', category: 'Cut & Clean', icon: Scissors },
-  { id: 'vocal-eq', title: 'Karaoke Maker', shortDesc: 'Turn the vocals down for karaoke, or bring them forward.', badge: 'STFT DSP', category: 'Vocal & Stems', icon: MicOff },
-  { id: 'spatial-8d', title: '8D / 16D Audio', shortDesc: 'Make the song circle around your head. Best on headphones.', badge: 'HRTF 3D', category: 'Spatial & FX', icon: Headphones },
+  { id: 'vocal-eq', title: 'Karaoke Maker', shortDesc: 'Remove the singer from any song with AI, then sing along in your key.', badge: 'AI', category: 'Vocal & Stems', icon: MicOff },
+  { id: 'spatial-8d', title: '8D / 16D Audio', shortDesc: 'Make the song circle around your head. For headphones.', badge: 'HRTF 3D', category: 'Spatial & FX', icon: Headphones },
   { id: 'eq-master', title: '10-Band EQ & Master', shortDesc: 'Shape the tone, widen the stereo image and even out loudness.', badge: 'Studio', category: 'Spatial & FX', icon: Sliders },
   { id: 'noise-reduce', title: 'Noise Reducer', shortDesc: 'Mark a noisy moment and reduce hiss, hum or rumble across the track.', badge: 'STFT DSP', category: 'Cut & Clean', icon: Sparkles },
   { id: 'pitch-tempo', title: 'Pitch & Tempo Shift', shortDesc: 'Change the key without the speed, or the speed without the key.', badge: 'WSOLA', category: 'Vocal & Stems', icon: Music2 },
-  { id: 'stem-splitter', title: '4-Band Stem Splitter', shortDesc: 'Split by frequency into bass, body, vocal range and air.', badge: 'LR4 DSP', category: 'Vocal & Stems', icon: Layers },
+  { id: 'stem-splitter', title: 'Stem Mixer', shortDesc: 'Separate vocals, drums, bass, guitar and keys, then mix each one with sliders.', badge: 'AI', category: 'Vocal & Stems', icon: Layers },
   { id: 'fx-studio', title: 'Creative FX Rack', shortDesc: 'Echo, chorus, lo-fi, radio, underwater and tremolo effects.', badge: 'FX Rack', category: 'Spatial & FX', icon: Wand2 },
   { id: 'silence-trim', title: 'Auto Silence Remover', shortDesc: 'Find the quiet gaps and cut them in one click.', badge: 'Smart', category: 'Cut & Clean', icon: ScissorsLineDashed },
   { id: 'bpm-key', title: 'BPM, Key & Meter', shortDesc: 'Find the tempo, musical key and loudness of any song.', badge: 'Analyze', category: 'Analyze', icon: Activity },

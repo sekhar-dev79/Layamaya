@@ -84,6 +84,7 @@ export function MiniPlayerBar() {
         {/* Center transport controls */}
         <div className="flex shrink-0 items-center gap-1">
           <IconButton
+            className="max-sm:hidden"
             label={pb.shuffle ? 'Shuffle: On' : 'Shuffle: Off'}
             active={pb.shuffle}
             onClick={() => playbackEngine.toggleShuffle()}
@@ -97,7 +98,7 @@ export function MiniPlayerBar() {
             type="button"
             aria-label={pb.isPlaying ? 'Pause' : 'Play'}
             onClick={() => void playbackEngine.togglePlay()}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-full lg:h-9 lg:w-9 bg-[var(--accent)] text-[var(--accent-fg)] shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
           >
             {pb.isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-0.5" />}
           </button>
@@ -105,6 +106,7 @@ export function MiniPlayerBar() {
             <SkipForward className="h-4 w-4" />
           </IconButton>
           <IconButton
+            className="max-sm:hidden"
             label={`Repeat: ${pb.repeatMode === 'track' ? 'One song' : pb.repeatMode === 'playlist' ? 'All songs' : 'Off'}`}
             active={pb.repeatMode !== 'off'}
             onClick={() => cycleRepeatMode()}

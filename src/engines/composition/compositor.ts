@@ -16,11 +16,14 @@ import type {
 } from '@/types';
 import { getVisualizerById } from '@/visualizers/registry';
 import { getBandValue } from '@/engines/analysis/audioMetrics';
+import type { BeatGrid } from '@/engines/analysis/beatGrid';
+import { resolveSequence, usesSequence } from '@/engines/composition/vizSequence';
 import { evaluateKeyframes } from '@/engines/composition/keyframes';
 import { findActiveLyricIndex } from '@/engines/timeline/lyricsEngine';
 import { applyPostEffects, disposeEffectsScratch } from '@/effects/effectsPipeline';
 import { hexWithAlpha, isLightColor, sampleGradientColor } from '@/utils/color';
 import { computeFitRect } from '@/utils/dimensions';
+import { renderMusicBackground } from '@/engines/composition/musicBackgrounds';
 import { formatTime } from '@/utils/format';
 import { createSeededRandom } from '@/utils/random';
 
@@ -46,6 +49,8 @@ export interface CompositorRenderOptions {
   selectedLayerIds?: string[];
   showEditorOverlays?: boolean;
   isExport?: boolean;
+  /** Beat positions of the song, for layers that change style on the beat */
+  beatGrid?: BeatGrid | null;
 }
 
 /**
@@ -53,7 +58,10 @@ export interface CompositorRenderOptions {
  * with zero React re-renders. Reuses visualization renderer instances per layer ID.
  */
 export class CompositionEngine {
-  private readonly vizRenderers = new Map<string, { pluginId: string; renderer: VisualizationRenderer }>();
+  /** One renderer per layer and style, so styles in a sequence keep their own motion state */
+  private readonly vizRenderers = new Map<string, { layerId: string; pluginId: string; renderer: VisualizationRenderer }>();
+  /** Fades the glow passes too while one style hands over to the next */
+  private handoverAlpha = 1;
   private trailCanvas: HTMLCanvasElement | null = null;
   private layerCanvas: HTMLCanvasElement | null = null;
   private glowCanvas: HTMLCanvasElement | null = null;
@@ -83,17 +91,13 @@ export class CompositionEngine {
   }
 
   private getOrCreateVizRenderer(layer: VisualizationLayer, w: number, h: number): VisualizationRenderer {
-    const existing = this.vizRenderers.get(layer.id);
-    if (existing && existing.pluginId === layer.pluginId) {
-      return existing.renderer;
-    }
-    if (existing) {
-      existing.renderer.dispose();
-    }
+    const key = `${layer.id}::${layer.pluginId}`;
+    const existing = this.vizRenderers.get(key);
+    if (existing) return existing.renderer;
     const plugin = getVisualizerById(layer.pluginId);
     const renderer = plugin.createRenderer();
     renderer.init(w, h, layer.seed);
-    this.vizRenderers.set(layer.id, { pluginId: layer.pluginId, renderer });
+    this.vizRenderers.set(key, { layerId: layer.id, pluginId: layer.pluginId, renderer });
     return renderer;
   }
 
@@ -141,14 +145,20 @@ export class CompositionEngine {
       selectedLayerIds = [],
       showEditorOverlays = false,
       isExport = false,
+      beatGrid = null,
     } = opts;
 
-    // Garbage-collect renderers for deleted layers
-    const activeLayerIds = new Set(project.layers.map((l) => l.id));
-    for (const [id, entry] of this.vizRenderers.entries()) {
-      if (!activeLayerIds.has(id)) {
+    // Garbage-collect renderers for deleted layers and styles no longer in use
+    const inUse = new Set<string>();
+    for (const l of project.layers) {
+      if (l.type !== 'visualization') continue;
+      inUse.add(`${l.id}::${l.pluginId}`);
+      if (usesSequence(l)) for (const item of l.sequence.items) inUse.add(`${l.id}::${item.pluginId}`);
+    }
+    for (const [key, entry] of this.vizRenderers.entries()) {
+      if (!inUse.has(key)) {
         entry.renderer.dispose();
-        this.vizRenderers.delete(id);
+        this.vizRenderers.delete(key);
       }
     }
 
@@ -237,7 +247,7 @@ export class CompositionEngine {
       targetCtx.scale(sx, sy);
 
       if (layer.type === 'visualization') {
-        this.renderVisualizationLayer(targetCtx, boxW, boxH, layer, project, analysis, time, dt, trackMeta, media, qualityScale, reducedMotion, isExport, isLightBg);
+        this.renderVisualizationLayer(targetCtx, boxW, boxH, layer, project, analysis, time, dt, trackMeta, media, qualityScale, reducedMotion, isExport, isLightBg, beatGrid);
       } else if (layer.type === 'image') {
         this.renderImageLayer(targetCtx, boxW, boxH, layer, project, analysis, time, media);
       } else if (layer.type === 'video') {
@@ -305,7 +315,11 @@ export class CompositionEngine {
 
     if (filters) ctx.filter = filters;
 
-    if (layer.style === 'solid') {
+    if (
+      renderMusicBackground(layer.style, { ctx, w, h, palette: project.palette, analysis, time })
+    ) {
+      // Drawn by the music background set
+    } else if (layer.style === 'solid') {
       ctx.fillStyle = layer.solidColor;
       ctx.fillRect(0, 0, w, h);
     } else if (layer.style === 'linear-gradient' || layer.style === 'animated-gradient') {
@@ -1270,7 +1284,29 @@ export class CompositionEngine {
     reducedMotion: boolean,
     isExport: boolean,
     isLightBg: boolean,
+    beatGrid: BeatGrid | null,
   ): void {
+    if (usesSequence(layer)) {
+      const { sequence, ...own } = layer;
+      const moment = resolveSequence(sequence, time, beatGrid);
+      const styleAt = (i: number): VisualizationLayer =>
+        i === 0 ? own : { ...own, pluginId: sequence.items[i - 1].pluginId, config: sequence.items[i - 1].config };
+      const paint = (i: number, alpha: number, scale: number) => {
+        if (alpha <= 0.01) return;
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        this.handoverAlpha = alpha;
+        ctx.scale(scale, scale);
+        this.renderVisualizationLayer(ctx, boxW, boxH, styleAt(i), project, analysis, time, dt, trackMeta, media, qualityScale, reducedMotion, isExport, isLightBg, null);
+        this.handoverAlpha = 1;
+        ctx.restore();
+      };
+      const ease = 1 - Math.pow(1 - moment.blend, 3);
+      const zoom = sequence.transition === 'zoom' && !reducedMotion;
+      if (ease < 1) paint(moment.previous, 1 - ease, zoom ? 1 + ease * 0.16 : 1);
+      paint(moment.index, Math.max(0.02, ease), zoom ? 0.86 + ease * 0.14 : 1);
+      return;
+    }
     const rw = Math.max(64, Math.round(boxW));
     const rh = Math.max(64, Math.round(boxH));
     const off = this.ensureLayerCanvas(rw, rh);
@@ -1334,8 +1370,8 @@ export class CompositionEngine {
         // On dark backgrounds use additive glow; on light backgrounds use subtle tinted depth shadow so colors stay vivid (never washed white!)
         ctx.globalCompositeOperation = isLightBg ? 'multiply' : 'lighter';
         ctx.globalAlpha = isLightBg
-          ? Math.min(0.32, 0.08 + effectiveGlow * 0.24)
-          : Math.min(0.76, 0.06 + effectiveGlow * 0.68);
+          ? Math.min(0.32, 0.08 + effectiveGlow * 0.24) * this.handoverAlpha
+          : Math.min(0.76, 0.06 + effectiveGlow * 0.68) * this.handoverAlpha;
         ctx.drawImage(glowCanvas, 0, 0, gw, gh, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
         ctx.restore();
       }
@@ -1350,7 +1386,7 @@ export class CompositionEngine {
     // Extra incandescent bright pass right at peak hits on dark backgrounds only
     if (!reducedMotion && !isLightBg && beatVal > 0.32 && plugin.category !== 'special') {
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(0.32, (beatVal - 0.32) * 0.42);
+      ctx.globalAlpha = Math.min(0.32, (beatVal - 0.32) * 0.42) * this.handoverAlpha;
       ctx.drawImage(off, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
     }
     ctx.restore();

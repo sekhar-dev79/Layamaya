@@ -9,11 +9,13 @@ import { SPECIAL_VISUALIZERS } from './special';
 import { BEAT_PHYSICS_VISUALIZERS } from './beatPhysics';
 import { COLOR_BEAT_VISUALIZERS } from './colorBeat';
 import { LISSAJOUS_VISUALIZERS } from './lissajous';
+import { INSTRUMENT_VISUALIZERS } from './instruments';
 
 /**
- * Master registry of all 122 genuinely distinct visualization plugins (including 16 3D WebGL).
+ * Master registry of every visualization plugin. New ones come first so they are easy to find.
  */
 export const ALL_VISUALIZERS: VisualizationPlugin[] = [
+  ...INSTRUMENT_VISUALIZERS,
   ...BAR_VISUALIZERS,
   ...RADIAL_VISUALIZERS,
   ...WAVEFORM_VISUALIZERS,

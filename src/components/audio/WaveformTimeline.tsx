@@ -205,10 +205,10 @@ export function WaveformTimeline() {
   return (
     <div className="flex flex-col border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       {/* Transport Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 px-2 py-1 lg:flex-wrap lg:px-3 lg:py-1.5">
         {/* Left: Playback controls */}
         <div className="flex items-center gap-1">
-          <IconButton label="Previous track" onClick={() => handleTrackStep(-1)}>
+          <IconButton label="Previous track" className="max-lg:hidden" onClick={() => handleTrackStep(-1)}>
             <SkipBack className="h-3.5 w-3.5" />
           </IconButton>
           <IconButton label="Rewind 5 seconds" onClick={() => playbackEngine.seekBy(-5)}>
@@ -218,17 +218,17 @@ export function WaveformTimeline() {
             type="button"
             aria-label={pb.isPlaying ? 'Pause' : 'Play'}
             onClick={() => void playbackEngine.togglePlay()}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)] shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
+            className="flex h-11 w-11 items-center justify-center rounded-full lg:h-8 lg:w-8 bg-[var(--accent)] text-[var(--accent-fg)] shadow hover:bg-[var(--accent-hover)] cursor-pointer transition-transform active:scale-95"
           >
             {pb.isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 translate-x-0.5" />}
           </button>
-          <IconButton label="Stop" onClick={() => playbackEngine.stop()}>
+          <IconButton label="Stop" className="max-lg:hidden" onClick={() => playbackEngine.stop()}>
             <Square className="h-3.5 w-3.5" />
           </IconButton>
           <IconButton label="Forward 5 seconds" onClick={() => playbackEngine.seekBy(5)}>
             <RotateCw className="h-3.5 w-3.5" />
           </IconButton>
-          <IconButton label="Next track" onClick={() => handleTrackStep(1)}>
+          <IconButton label="Next track" className="max-lg:hidden" onClick={() => handleTrackStep(1)}>
             <SkipForward className="h-3.5 w-3.5" />
           </IconButton>
 
@@ -284,7 +284,7 @@ export function WaveformTimeline() {
             aria-label="Playback speed"
             value={pb.playbackRate}
             onChange={(e) => playbackEngine.setPlaybackRate(Number(e.target.value))}
-            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-primary)]"
+            className="max-lg:hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-primary)]"
           >
             {APP_CONFIG.playbackSpeeds.map((sp) => (
               <option key={sp} value={sp}>{sp}x</option>
@@ -292,6 +292,7 @@ export function WaveformTimeline() {
           </select>
 
           <IconButton
+            className="max-lg:hidden"
             label={pb.shuffle ? 'Shuffle playlist: On' : 'Shuffle playlist: Off'}
             active={pb.shuffle}
             onClick={() => playbackEngine.toggleShuffle()}
@@ -300,6 +301,7 @@ export function WaveformTimeline() {
           </IconButton>
 
           <IconButton
+            className="max-lg:hidden"
             label={`Repeat: ${pb.repeatMode === 'track' ? 'One song' : pb.repeatMode === 'playlist' ? 'All songs' : 'Off'}`}
             active={pb.repeatMode !== 'off'}
             onClick={() => cycleRepeatMode()}
@@ -320,7 +322,7 @@ export function WaveformTimeline() {
             <Repeat2 className="h-3.5 w-3.5" />
           </IconButton>
 
-          <IconButton label={pb.muted ? 'Unmute' : 'Mute'} onClick={() => playbackEngine.toggleMute()}>
+          <IconButton className="max-lg:hidden" label={pb.muted ? 'Unmute' : 'Mute'} onClick={() => playbackEngine.toggleMute()}>
             {pb.muted || pb.volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
           </IconButton>
           <input
@@ -331,7 +333,7 @@ export function WaveformTimeline() {
             step={0.01}
             value={pb.muted ? 0 : pb.volume}
             onChange={(e) => playbackEngine.setVolume(parseFloat(e.target.value))}
-            className="hidden h-1 w-16 accent-[var(--accent)] sm:block cursor-pointer"
+            className="hidden h-1 w-16 lg:block accent-[var(--accent)] cursor-pointer"
           />
 
           <IconButton
@@ -343,13 +345,13 @@ export function WaveformTimeline() {
           </IconButton>
 
           <IconButton
-            label="Zoom out timeline"
+            label="Zoom out timeline" className="max-lg:hidden"
             onClick={() => updateProject((p) => ({ ...p, timeline: { ...p.timeline, zoom: Math.max(1, p.timeline.zoom - 0.5) } }))}
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </IconButton>
           <IconButton
-            label="Zoom in timeline"
+            label="Zoom in timeline" className="max-lg:hidden"
             onClick={() => updateProject((p) => ({ ...p, timeline: { ...p.timeline, zoom: Math.min(10, p.timeline.zoom + 0.5) } }))}
           >
             <ZoomIn className="h-3.5 w-3.5" />
@@ -362,7 +364,7 @@ export function WaveformTimeline() {
         <div
           ref={trackContainerRef}
           style={{ width: `${Math.max(100, timeline.zoom * 100)}%` }}
-          className="relative h-14 select-none rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] cursor-pointer"
+          className="relative h-11 select-none lg:h-14 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] cursor-pointer"
           onPointerDown={(e) => {
             const t = timeFromClientX(e.clientX);
             playbackEngine.seek(t);

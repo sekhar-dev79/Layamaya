@@ -1,0 +1,573 @@
+/* Stem mixer. Phone first: every control is at least 44px tall. */
+.stem-studio {
+  --track: color-mix(in srgb, var(--text-primary) 16%, transparent);
+  color: var(--text-primary);
+}
+
+.stem-studio button:disabled {
+  opacity: 0.5;
+}
+
+.stem-studio :is(.stem-main, .stem-secondary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stem-studio .stem-main {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.stem-studio .stem-secondary {
+  border: 1px solid var(--border-strong);
+}
+
+.stem-studio .stem-secondary:hover {
+  background: var(--bg-hover);
+}
+
+.stem-studio svg {
+  flex: none;
+  width: 19px;
+  height: 19px;
+}
+
+/* Start */
+.stem-start {
+  display: grid;
+  gap: 14px;
+}
+
+.stem-pick {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 92px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  text-align: left;
+  cursor: pointer;
+}
+
+.stem-pick svg {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+.stem-pick strong {
+  display: block;
+  font-size: 1.125rem;
+}
+
+.stem-start small {
+  font-size: 0.8125rem;
+}
+
+.stem-quality {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stem-quality legend,
+.stem-saved h3 {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.stem-quality label {
+  padding: 11px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.stem-quality label[data-on='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.stem-quality label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stem-quality input {
+  position: absolute;
+  opacity: 0;
+}
+
+.stem-quality strong,
+.stem-quality small {
+  display: block;
+}
+
+.stem-quality small,
+.stem-note {
+  color: var(--text-secondary);
+}
+
+.stem-note {
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+.stem-error {
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.stem-error button {
+  min-height: 40px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.stem-saved li {
+  display: flex;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.stem-saved button {
+  min-height: 56px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stem-saved button:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.stem-saved button:last-child {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  color: var(--text-secondary);
+}
+
+.stem-saved strong {
+  display: block;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stem-saved small {
+  color: var(--text-secondary);
+}
+
+/* Progress */
+.stem-progress {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 20px 0;
+}
+
+.stem-progress h3 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.stem-progress p {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.stem-bar {
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--track);
+}
+
+.stem-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+
+.stem-bar[data-busy='true'] span {
+  width: 35% !important;
+  animation: stem-slide 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes stem-slide {
+  to {
+    transform: translateX(185%);
+  }
+}
+
+/* Mixer */
+.stem-mixer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.stem-song {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stem-song div {
+  min-width: 0;
+}
+
+.stem-song h3 {
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stem-song p {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.stem-song .stem-secondary {
+  flex: none;
+  min-height: 40px;
+  font-size: 0.875rem;
+}
+
+.stem-chords,
+.stem-presets {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.stem-chords button {
+  flex: none;
+  height: 54px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.stem-chords [aria-current='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.stem-presets {
+  gap: 8px;
+}
+
+.stem-presets button {
+  flex: none;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 21px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stem-presets button:hover {
+  background: var(--bg-hover);
+}
+
+.stem-lane {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+}
+
+.stem-lane-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.stem-lane-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.stem-lane[data-off='true'] .stem-lane-icon {
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.stem-lane[data-off='true'] .stem-lane-main {
+  opacity: 0.62;
+}
+
+.stem-lane-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.stem-lane-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.stem-lane-head em {
+  margin-left: 8px;
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.stem-lane-head output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.stem-solo,
+.stem-get {
+  flex: none;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.stem-solo {
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.stem-solo[aria-pressed='true'] {
+  border-color: transparent;
+  background: var(--accent-secondary);
+  color: #120c04;
+}
+
+.stem-get {
+  display: grid;
+  place-items: center;
+  width: 36px;
+}
+
+.stem-get:hover {
+  color: var(--text-primary);
+}
+
+/* The thumb grows a halo with the live level of that instrument */
+.stem-fader {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 32px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.stem-fader::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--track) var(--fill));
+}
+
+.stem-fader::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--accent) var(--fill), var(--track) var(--fill));
+}
+
+.stem-fader::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 50%;
+  background: var(--text-primary);
+  box-shadow: 0 0 0 calc(var(--level, 0) * 10px) color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.stem-fader::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--text-primary);
+}
+
+/* Transport */
+.stem-transport {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.stem-seek {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.stem-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 380px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.stem-buttons button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.stem-buttons button:not(.stem-play):hover {
+  background: var(--bg-hover);
+}
+
+.stem-buttons [aria-pressed='true'],
+.stem-buttons [data-armed='true'] {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.stem-buttons .stem-play {
+  width: 66px;
+  height: 66px;
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.stem-buttons .stem-play svg {
+  width: 28px;
+  height: 28px;
+}
+
+.stem-loop-note {
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.stem-steppers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.stem-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+}
+
+.stem-stepper button {
+  display: grid;
+  place-items: center;
+  min-width: 42px;
+  height: 54px;
+  cursor: pointer;
+}
+
+.stem-stepper .stem-stepper-value {
+  flex: 1;
+  min-width: 0;
+  align-content: center;
+}
+
+.stem-stepper small {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.stem-stepper strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stem-save {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stem-save .stem-main {
+  flex: 1 1 100%;
+}
+
+.stem-save .stem-secondary {
+  flex: 1;
+}
+
+.stem-spin {
+  animation: stem-spin 0.9s linear infinite;
+}
+
+@keyframes stem-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (min-width: 700px) {
+  .stem-save .stem-main {
+    flex: 2 1 auto;
+  }
+
+  .stem-lane {
+    padding: 9px 0;
+  }
+}

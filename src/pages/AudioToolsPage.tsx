@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   FileAudio,
   Upload,
   Download,
@@ -19,7 +20,6 @@ import {
 import {
   AUDIO_TOOL_CATEGORIES,
   AUDIO_TOOL_LIST,
-  type AudioToolCategory,
   type AudioToolId,
 } from '@/config/audioTools';
 import {
@@ -32,9 +32,7 @@ import {
   extractBufferPeaks,
   mergeAudioBuffers,
   mixAudioTracks,
-  processVocalAndBass,
   resampleAudioBuffer,
-  transformSpatial8D,
   transformSpeedAndReverb,
   trimAudioBuffer,
 } from '@/engines/audio/audioToolsEngine';
@@ -45,15 +43,14 @@ import {
   applyCreativeFxRack,
   cutOutAudioRange,
   detectSilences,
-  pitchAndTempoShift,
   processStereoUtility,
   processTenBandEqMaster,
   reduceNoiseClean,
   removeSilences,
-  splitFrequencyBands,
   type AudioMetricsReport,
 } from '@/engines/audio/advancedAudioTools';
-import { detectStereoProfile } from '@/engines/audio/spectralDsp';
+import { runAudioJob } from '@/engines/audio/audioJobClient';
+import { StemStudio } from '@/components/audio/StemStudio';
 import { convertOrExtractAudioWithFfmpeg, type AudioOutputFormat } from '@/engines/export/ffmpegAudio';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -74,15 +71,6 @@ interface ProcessedResult {
   beforeBytes: number;
   afterBytes: number;
   note?: string;
-}
-
-interface StemOutput {
-  id: string;
-  label: string;
-  rangeLabel: string;
-  blob: Blob;
-  url: string;
-  filename: string;
 }
 
 interface MixLane {
@@ -117,11 +105,8 @@ export function AudioToolsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const rawTool = searchParams.get('tool') as AudioToolId | null;
-  const activeTool: AudioToolId = AUDIO_TOOL_LIST.some((t) => t.id === rawTool) ? rawTool! : 'trim';
-
-  const [category, setCategory] = useState<AudioToolCategory>('All');
-  const visibleTools =
-    category === 'All' ? AUDIO_TOOL_LIST : AUDIO_TOOL_LIST.filter((t) => t.category === category);
+  const chosenTool = AUDIO_TOOL_LIST.find((t) => t.id === rawTool);
+  const activeTool: AudioToolId = chosenTool?.id ?? 'trim';
 
   const setActiveTool = (id: AudioToolId) => {
     setSearchParams({ tool: id });
@@ -162,14 +147,12 @@ export function AudioToolsPage() {
   const [progressPct, setProgressPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ProcessedResult | null>(null);
-  const [stems, setStems] = useState<StemOutput[]>([]);
   const [metrics, setMetrics] = useState<AudioMetricsReport | null>(null);
   const [compareMode, setCompareMode] = useState<'processed' | 'original'>('processed');
   const [outputPlaying, setOutputPlaying] = useState(false);
   const [outputTime, setOutputTime] = useState(0);
   const lastUrlRef = useRef<string | null>(null);
   const sourceUrlRef = useRef<string | null>(null);
-  const stemUrlsRef = useRef<string[]>([]);
 
   // Trim / Cut & Ringtone parameters
   const [trimMode, setTrimMode] = useState<'keep' | 'cut'>('keep');
@@ -200,29 +183,12 @@ export function AudioToolsPage() {
   const [softLimit, setSoftLimit] = useState(true);
   const [reverseAudio, setReverseAudio] = useState(false);
 
-  // Pro STFT Karaoke & Vocal state
-  const [vocalMode, setVocalMode] = useState<'karaoke' | 'isolate' | 'enhance'>('karaoke');
-  const [vocalAlgo, setVocalAlgo] = useState<'auto-stft' | 'mid-side' | 'formant-mono'>('auto-stft');
-  const [vocalSuppress, setVocalSuppress] = useState(0.96);
-  const [vocalPan, setVocalPan] = useState(0);
-  const [focusSharpness, setFocusSharpness] = useState(3.2);
-  const [keepBassHz, setKeepBassHz] = useState(140);
-  const [vocalHighHz, setVocalHighHz] = useState(7500);
-  const [guideVocal, setGuideVocal] = useState(0);
-  const [stereoWidth, setStereoWidth] = useState(0.35);
-  const [semitones, setSemitones] = useState(0);
-  const [karaokeReverb, setKaraokeReverb] = useState(0.06);
-  const [bassDb, setBassDb] = useState(2.5);
-  const [clarityDb, setClarityDb] = useState(0.5);
-  const [trebleDb, setTrebleDb] = useState(1.0);
-
-  // 8D / 16D HRTF Binaural Spatial Audio state
-  const [orbitHz, setOrbitHz] = useState(0.25);
-  const [panDepth, setPanDepth] = useState(1.0);
-  const [elevation, setElevation] = useState(0);
-  const [spatialDist, setSpatialDist] = useState(2.1);
-  const [spatialReverb, setSpatialReverb] = useState(0.18);
-  const [spatialBassDb, setSpatialBassDb] = useState(3.0);
+  // 8D / 16D audio
+  const [spatialMode, setSpatialMode] = useState<'8d' | '16d'>('8d');
+  const [orbitSec, setOrbitSec] = useState(9);
+  const [panDepth, setPanDepth] = useState(1);
+  const [spatialRoom, setSpatialRoom] = useState(0.25);
+  const [spatialBassDb, setSpatialBassDb] = useState(1.5);
 
   // 10-Band Graphic EQ & Mastering state
   const [eqBands, setEqBands] = useState<number[]>([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
@@ -239,7 +205,7 @@ export function AudioToolsPage() {
   const [deEsser, setDeEsser] = useState(0.3);
   const [voiceClarity, setVoiceClarity] = useState(2.0);
 
-  // Pitch & Tempo (WSOLA)
+  // Pitch & Tempo
   const [ptSemitones, setPtSemitones] = useState(2);
   const [ptTempo, setPtTempo] = useState(1.0);
 
@@ -269,19 +235,10 @@ export function AudioToolsPage() {
     return () => {
       if (lastUrlRef.current) URL.revokeObjectURL(lastUrlRef.current);
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
-      for (const u of stemUrlsRef.current) URL.revokeObjectURL(u);
       for (const lane of lanesRef.current) URL.revokeObjectURL(lane.url);
       laneAudioRef.current?.pause();
     };
   }, []);
-
-  // Derived stereo profile for honest Karaoke feedback
-  const stereoProfile = useMemo(() => {
-    if (!singleBuf) return null;
-    const l = singleBuf.getChannelData(0);
-    const r = singleBuf.numberOfChannels > 1 ? singleBuf.getChannelData(1) : null;
-    return detectStereoProfile(l, r);
-  }, [singleBuf]);
 
   // Derived silence regions (drawn directly in red over waveform!)
   const silenceRegions = useMemo(() => {
@@ -350,12 +307,6 @@ export function AudioToolsPage() {
     setLanes((prev) => prev.filter((l) => l.id !== laneId));
   };
 
-  const clearStems = () => {
-    for (const u of stemUrlsRef.current) URL.revokeObjectURL(u);
-    stemUrlsRef.current = [];
-    setStems([]);
-  };
-
   const publishResult = (
     blob: Blob,
     filename: string,
@@ -379,7 +330,6 @@ export function AudioToolsPage() {
     setLoadingFile(true);
     stopClipPreview();
     setMetrics(null);
-    clearStems();
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
     const nextUrl = URL.createObjectURL(file);
     sourceUrlRef.current = nextUrl;
@@ -462,25 +412,12 @@ export function AudioToolsPage() {
     }
   };
 
-  const applyKaraokePreset = (preset: 'balanced' | 'ultra' | 'isolate' | 'bass-rich' | 'podcast') => {
-    if (preset === 'balanced') {
-      setVocalMode('karaoke'); setVocalAlgo('auto-stft'); setVocalSuppress(0.96); setVocalPan(0); setFocusSharpness(3.2); setKeepBassHz(140); setVocalHighHz(7500); setGuideVocal(0); setStereoWidth(0.35); setKaraokeReverb(0.06); setBassDb(2.5); setClarityDb(0.5); setTrebleDb(1.0);
-    } else if (preset === 'ultra') {
-      setVocalMode('karaoke'); setVocalAlgo('auto-stft'); setVocalSuppress(1.0); setVocalPan(0); setFocusSharpness(1.6); setKeepBassHz(120); setVocalHighHz(9500); setGuideVocal(0); setStereoWidth(0.5); setKaraokeReverb(0.08); setBassDb(3.5); setClarityDb(-1.5); setTrebleDb(1.5);
-    } else if (preset === 'isolate') {
-      setVocalMode('isolate'); setVocalAlgo('auto-stft'); setVocalSuppress(0.96); setVocalPan(0); setFocusSharpness(3.6); setKeepBassHz(150); setVocalHighHz(7200); setGuideVocal(0); setStereoWidth(0); setKaraokeReverb(0.04); setBassDb(-3); setClarityDb(3.5); setTrebleDb(1.5);
-    } else if (preset === 'bass-rich') {
-      setVocalMode('karaoke'); setVocalAlgo('auto-stft'); setVocalSuppress(0.94); setVocalPan(0); setFocusSharpness(2.8); setKeepBassHz(210); setVocalHighHz(7000); setGuideVocal(0); setStereoWidth(0.38); setKaraokeReverb(0.06); setBassDb(5.5); setClarityDb(0); setTrebleDb(1);
-    } else {
-      setVocalMode('enhance'); setVocalSuppress(0); setKaraokeReverb(0); setBassDb(-2.5); setClarityDb(4.5); setTrebleDb(2.5);
-    }
-  };
-
-  const applySpatialPreset = (preset: '8d' | '16d' | 'club' | 'cinema') => {
-    if (preset === '8d') { setOrbitHz(0.25); setPanDepth(1.0); setElevation(0); setSpatialDist(2.1); setSpatialReverb(0.18); setSpatialBassDb(3.0); }
-    else if (preset === '16d') { setOrbitHz(0.28); setPanDepth(1.0); setElevation(0.75); setSpatialDist(1.9); setSpatialReverb(0.22); setSpatialBassDb(3.5); }
-    else if (preset === 'club') { setOrbitHz(0.42); setPanDepth(1.0); setElevation(0.25); setSpatialDist(1.6); setSpatialReverb(0.14); setSpatialBassDb(4.5); }
-    else { setOrbitHz(0.14); setPanDepth(0.95); setElevation(0.15); setSpatialDist(2.8); setSpatialReverb(0.28); setSpatialBassDb(2.0); }
+  const applySpatialPreset = (preset: '8d' | '16d' | 'fast' | 'calm') => {
+    setSpatialMode(preset === '16d' ? '16d' : '8d');
+    setOrbitSec(preset === 'fast' ? 5 : preset === 'calm' ? 16 : preset === '16d' ? 10 : 9);
+    setPanDepth(preset === 'calm' ? 0.8 : 1);
+    setSpatialRoom(preset === 'calm' ? 0.4 : preset === 'fast' ? 0.12 : 0.25);
+    setSpatialBassDb(preset === 'fast' ? 3 : 1.5);
   };
 
   const applyFxPreset = (preset: 'radio' | 'echo' | '8bit' | 'underwater' | 'tremolo') => {
@@ -543,34 +480,25 @@ export function AudioToolsPage() {
           });
           publishResult(enc.blob, `${formatBaseName(singleFile.name)}_ringtone.${enc.ext}`, clip.durationSec, singleFile.size);
         }
-      } else if (activeTool === 'vocal-eq') {
-        if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
-        const srcBuf = getTargetBuffer();
-        setStatusMsg(vocalMode === 'isolate' ? 'Running STFT vocal isolation...' : 'Running STFT spectral karaoke DSP...');
-        setProgressPct(35);
-        await new Promise((r) => setTimeout(r, 15));
-        const res = await processVocalAndBass(srcBuf, {
-          mode: vocalMode, algorithm: vocalAlgo, vocalSuppress, vocalPan,
-          keepBassHz, vocalHighHz, guideVocal, stereoWidth, focusSharpness,
-          semitones, reverbMix: karaokeReverb, bassDb, clarityDb, trebleDb,
-        });
-        const wav = audioBufferToWavBlob(res.buffer, { bitDepth: 16 });
-        const tag = vocalMode === 'isolate' ? 'vocals' : vocalMode === 'karaoke' ? 'karaoke' : 'enhanced';
-        const note = res.usedFallback
-          ? 'Source is mono / narrow stereo — applied spectral formant-band attenuation fallback.'
-          : `STFT processed (${res.profile.label}). Switch A/B above to compare!`;
-        publishResult(wav, `${formatBaseName(singleFile.name)}_${tag}.wav`, res.buffer.duration, singleFile.size, note);
       } else if (activeTool === 'spatial-8d') {
         if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
         const srcBuf = getTargetBuffer();
-        setStatusMsg('Rendering true binaural HRTF 3D head orbit...');
-        const out = await transformSpatial8D(srcBuf, {
-          orbitHz, panDepth, elevation, distance: spatialDist,
-          reverbMix: spatialReverb, bassBoostDb: spatialBassDb,
-        });
-        const wav = audioBufferToWavBlob(out, { bitDepth: 16 });
-        const tag = elevation > 0.25 ? '16d_hrtf' : '8d_hrtf';
-        publishResult(wav, `${formatBaseName(singleFile.name)}_${tag}.wav`, out.duration, singleFile.size, 'Wear stereo headphones to hear the full 360° orbit.');
+        setStatusMsg('Moving the song around you...');
+        setProgressPct(40);
+        const out = await runAudioJob(
+          'spatial',
+          srcBuf.getChannelData(0),
+          srcBuf.numberOfChannels > 1 ? srcBuf.getChannelData(1) : null,
+          srcBuf.sampleRate,
+          { mode: spatialMode, orbitSec, depth: panDepth, room: spatialRoom, bassBoostDb: spatialBassDb },
+        );
+        publishResult(
+          encodeChannelsToWavBlob([out.left, out.right], srcBuf.sampleRate, { bitDepth: 16 }),
+          `${formatBaseName(singleFile.name)}_${spatialMode}.wav`,
+          out.left.length / srcBuf.sampleRate,
+          singleFile.size,
+          'Listen with headphones or earphones. On a speaker you will not hear the movement.',
+        );
       } else if (activeTool === 'eq-master') {
         if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
         const srcBuf = getTargetBuffer();
@@ -588,26 +516,11 @@ export function AudioToolsPage() {
       } else if (activeTool === 'pitch-tempo') {
         if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
         const srcBuf = getTargetBuffer();
-        setStatusMsg('Running granular overlap-add pitch/tempo shift...');
-        const out = pitchAndTempoShift(srcBuf, { semitones: ptSemitones, tempo: ptTempo });
-        publishResult(encodeChannelsToWavBlob(out.channels, out.sampleRate, { bitDepth: 16 }), `${formatBaseName(singleFile.name)}_p${ptSemitones}_t${Math.round(ptTempo * 100)}.wav`, out.durationSec, singleFile.size);
-      } else if (activeTool === 'stem-splitter') {
-        if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
-        clearStems();
-        const srcBuf = getTargetBuffer();
-        setStatusMsg('Splitting into 4 Linkwitz-Riley frequency stems...');
-        const bands = await splitFrequencyBands(srcBuf);
-        const built: StemOutput[] = bands.map((b) => {
-          const blob = audioBufferToWavBlob(b.buffer, { bitDepth: 16 });
-          const url = URL.createObjectURL(blob);
-          stemUrlsRef.current.push(url);
-          return {
-            id: b.id, label: b.label, rangeLabel: b.rangeLabel, blob, url,
-            filename: `${formatBaseName(singleFile.name)}_${b.id}.wav`,
-          };
-        });
-        setStems(built);
-        publishResult(built[2].blob, built[2].filename, srcBuf.duration, singleFile.size, 'All 4 frequency-band stems ready below — preview or download each stem!');
+        setStatusMsg('Changing key and speed...');
+        const l = srcBuf.getChannelData(0);
+        const r = srcBuf.numberOfChannels > 1 ? srcBuf.getChannelData(1) : l;
+        const out = await runAudioJob('pitchTempo', l, r, srcBuf.sampleRate, ptSemitones, ptTempo);
+        publishResult(encodeChannelsToWavBlob([out.left, out.right], srcBuf.sampleRate, { bitDepth: 16 }), `${formatBaseName(singleFile.name)}_p${ptSemitones}_t${Math.round(ptTempo * 100)}.wav`, out.left.length / srcBuf.sampleRate, singleFile.size);
       } else if (activeTool === 'fx-studio') {
         if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
         const srcBuf = getTargetBuffer();
@@ -632,8 +545,15 @@ export function AudioToolsPage() {
         );
       } else if (activeTool === 'bpm-key') {
         if (!singleBuf) throw new Error('Load an audio file first.');
-        setStatusMsg('Computing FFT chromagram key, BPM & loudness...');
-        setMetrics(analyzeAudioMetrics(singleBuf));
+        setStatusMsg('Listening for tempo and key...');
+        const chs = Array.from({ length: singleBuf.numberOfChannels }, (_, c) => singleBuf.getChannelData(c));
+        const grid = await runAudioJob('beatGrid', chs, singleBuf.sampleRate);
+        const harmony = await runAudioJob('harmony', chs, singleBuf.sampleRate, grid.beats);
+        setMetrics({
+          ...analyzeAudioMetrics(singleBuf),
+          ...(grid.bpm > 0 ? { estimatedBpm: Math.round(grid.bpm) } : {}),
+          estimatedKey: harmony.key,
+        });
       } else if (activeTool === 'stereo-util') {
         if (!singleFile || !singleBuf) throw new Error('Load an audio file first.');
         const srcBuf = getTargetBuffer();
@@ -736,87 +656,81 @@ export function AudioToolsPage() {
   const actionLabel =
     activeTool === 'bpm-key'
       ? 'Analyze BPM, Key & Loudness'
-      : activeTool === 'stem-splitter'
-        ? 'Split Into 4 Frequency Stems'
-        : activeTool === 'silence-trim'
-          ? `Remove ${silenceRegions.length} Silent Gap(s)`
-          : activeTool === 'trim' && trimMode === 'cut'
-            ? 'Delete Selected Middle & Export'
-            : 'Process & Generate Audio';
+      : activeTool === 'silence-trim'
+        ? `Remove ${silenceRegions.length} Silent Gap(s)`
+        : activeTool === 'trim' && trimMode === 'cut'
+          ? 'Delete Selected Middle & Export'
+          : activeTool === 'spatial-8d'
+            ? `Make it ${spatialMode === '16d' ? '16D' : '8D'}`
+            : 'Create audio';
+
+  if (!chosenTool) {
+    return (
+      <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
+        <div className="mx-auto max-w-5xl px-4 pt-5 pb-10 sm:px-6">
+          <h1 className="font-display text-2xl font-bold">Audio tools</h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">Everything runs on this device. Nothing is uploaded.</p>
+          {AUDIO_TOOL_CATEGORIES.filter((c) => c !== 'All').map((cat) => (
+            <section key={cat} className="mt-6">
+              <h2 className="mb-1 text-sm font-semibold text-[var(--text-secondary)]">{cat}</h2>
+              <ul className="sm:grid sm:grid-cols-2 sm:gap-x-6">
+                {AUDIO_TOOL_LIST.filter((t) => t.category === cat).map((tool) => {
+                  const Icon = tool.icon;
+                  return (
+                    <li key={tool.id} className="border-b border-[var(--border-subtle)]">
+                      <button
+                        type="button"
+                        onClick={() => setActiveTool(tool.id)}
+                        className="flex min-h-[68px] w-full items-center gap-4 py-2 text-left cursor-pointer hover:bg-[var(--bg-hover)]"
+                      >
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)]/15 text-[var(--accent)]">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span>
+                          <span className="block text-sm font-semibold text-[var(--text-primary)]">{tool.title}</span>
+                          <span className="block text-xs text-[var(--text-secondary)]">{tool.shortDesc}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  const isStems = activeTool === 'vocal-eq' || activeTool === 'stem-splitter';
 
   return (
     <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6 pb-24">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold text-[var(--text-primary)]">Audio Tools Suite</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              {AUDIO_TOOL_LIST.length} local-first audio editing, visual cut, STFT karaoke, HRTF 8D/16D &amp; mastering tools — zero uploads.
-            </p>
+      <div className={cn('mx-auto space-y-4 p-4 sm:p-6 pb-10', isStems ? 'max-w-2xl' : 'max-w-6xl')}>
+        <div className="flex items-center gap-2">
+          <Link
+            to="/tools"
+            aria-label="All tools"
+            className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">{activeDef.title}</h1>
+            <p className="text-sm text-[var(--text-secondary)]">{activeDef.shortDesc}</p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => navigate('/studio')}>
-            <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" /> Open Visualizer Studio
-          </Button>
         </div>
 
-        {/* Category Filter Tabs */}
-        <div className="flex flex-wrap gap-1.5">
-          {AUDIO_TOOL_CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategory(cat)}
-              className={cn(
-                'rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors cursor-pointer',
-                category === cat
-                  ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
-              )}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-
-        {/* Tool selector grid */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-          {visibleTools.map((tool) => {
-            const Icon = tool.icon;
-            const active = tool.id === activeTool;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => setActiveTool(tool.id)}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer',
-                  active
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span className="truncate text-[11px] font-semibold">{tool.title}</span>
-              </button>
-            );
-          })}
-        </div>
+        {isStems && <StemStudio preset={activeTool === 'vocal-eq' ? 'karaoke' : 'full'} />}
 
         {/* Active tool workspace */}
-        <div className="grid gap-5 lg:grid-cols-[1.35fr_0.82fr]">
+        <div className={cn('grid gap-5 lg:grid-cols-[1.35fr_0.82fr]', isStems && 'hidden')}>
           {/* Left: Inputs, Visual Waveform Cut Editor & Controls */}
           <div className="space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-semibold text-[var(--text-primary)]">{activeDef.title}</h2>
-                  <Badge variant="accent">{activeDef.badge}</Badge>
-                </div>
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{activeDef.shortDesc}</p>
-              </div>
+            <div className="flex justify-end empty:hidden">
               {activeTool !== 'video-to-audio' && activeTrack && (
                 <Button size="xs" variant="outline" onClick={() => void loadActiveStudioTrack()}>
-                  <Music className="h-3 w-3" /> Use Active Track
+                  <Music className="h-3 w-3" /> Use current song
                 </Button>
               )}
             </div>
@@ -854,7 +768,7 @@ export function AudioToolsPage() {
                     <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)]">
                       <Upload className="h-4 w-4 text-[var(--accent)]" />
                       <span className="truncate">
-                        {singleFile ? singleFile.name : activeTool === 'video-to-audio' ? 'Select Video File (MP4, WebM, MOV, MKV)' : 'Select Audio File (MP3, WAV, M4A, FLAC, OGG)'}
+                        {singleFile ? singleFile.name : activeTool === 'video-to-audio' ? 'Select Video File (MP4, WebM, MOV, MKV)' : 'Choose a song (MP3, WAV, M4A, FLAC, OGG)'}
                       </span>
                     </div>
                     {singleFile && (
@@ -914,8 +828,6 @@ export function AudioToolsPage() {
                       mode={waveformMode}
                       silenceRegions={silenceRegions}
                       isPreviewingSelection={previewingClip}
-                      stereoLabel={activeTool === 'vocal-eq' ? stereoProfile?.label : undefined}
-                      stereoOk={activeTool === 'vocal-eq' ? !stereoProfile?.isNearlyMono : true}
                       onChangeStart={setTrimStart}
                       onChangeEnd={setTrimEnd}
                       onChangeRange={(s, e) => { setTrimStart(s); setTrimEnd(e); }}
@@ -945,7 +857,7 @@ export function AudioToolsPage() {
                     onClick={() => multiInputRef.current?.click()}
                     className="cursor-pointer rounded-lg border border-dashed border-[var(--border-strong)] p-5 text-center text-xs text-[var(--text-muted)] hover:border-[var(--accent)]"
                   >
-                    Add 2 or more audio files (or click &ldquo;Use Active Track&rdquo;) to {activeTool === 'mix' ? 'mix together' : 'merge end-to-end'}.
+                    Add 2 or more audio files (or click &ldquo;Use current song&rdquo;) to {activeTool === 'mix' ? 'mix together' : 'merge end-to-end'}.
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -1043,107 +955,33 @@ export function AudioToolsPage() {
               </div>
             )}
 
-            {activeTool === 'vocal-eq' && (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  <Button size="xs" variant="outline" onClick={() => applyKaraokePreset('balanced')}>Balanced Karaoke</Button>
-                  <Button size="xs" variant="outline" onClick={() => applyKaraokePreset('ultra')}>Ultra Vocal Cut</Button>
-                  <Button size="xs" variant="outline" onClick={() => applyKaraokePreset('isolate')}>Isolate Vocal</Button>
-                  <Button size="xs" variant="outline" onClick={() => applyKaraokePreset('bass-rich')}>Bass-Rich</Button>
-                  <Button size="xs" variant="outline" onClick={() => applyKaraokePreset('podcast')}>Podcast Clean</Button>
-                </div>
-
-                <div className="grid grid-cols-3 gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[10px]">
-                  {([
-                    ['karaoke', 'Karaoke (Remove Vocal)'],
-                    ['isolate', 'Isolate Vocal'],
-                    ['enhance', 'Bass & Tone EQ'],
-                  ] as const).map(([m, label]) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setVocalMode(m)}
-                      className={cn(
-                        'rounded py-1.5 font-semibold cursor-pointer',
-                        vocalMode === m ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {vocalMode !== 'enhance' && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <SelectRow<'auto-stft' | 'mid-side' | 'formant-mono'>
-                      label="DSP Algorithm"
-                      value={vocalAlgo}
-                      options={[
-                        { label: 'STFT Spectral Pro (Best · Auto)', value: 'auto-stft' },
-                        { label: 'Classic Mid/Side (L − R Fast)', value: 'mid-side' },
-                        { label: 'Formant Vocal Dip (Mono-Safe)', value: 'formant-mono' },
-                      ]}
-                      onChange={setVocalAlgo}
-                    />
-                    <SliderRow label={vocalMode === 'isolate' ? 'Isolation Strength' : 'Vocal Removal Strength'} value={vocalSuppress} min={0} max={1} step={0.01} onChange={setVocalSuppress} />
-                    <SliderRow label="Vocal Pan Offset (L↔R)" value={vocalPan} min={-0.6} max={0.6} step={0.02} tooltip="Adjust if lead vocals are slightly panned left or right instead of dead center." onChange={setVocalPan} />
-                    <SliderRow label="Azimuth Focus Sharpness" value={focusSharpness} min={1} max={6} step={0.2} tooltip="Lower removes slightly wider/reverberant vocals; higher keeps more backing instruments." onChange={setFocusSharpness} />
-                    <SliderRow label="Keep Bass Below" value={keepBassHz} min={60} max={280} step={10} unit=" Hz" onChange={setKeepBassHz} />
-                    <SliderRow label="Upper Vocal Limit" value={vocalHighHz} min={4500} max={12000} step={250} unit=" Hz" onChange={setVocalHighHz} />
-                    {vocalMode === 'karaoke' && (
-                      <>
-                        <SliderRow label="Guide Vocal Bleed" value={guideVocal} min={0} max={0.4} step={0.02} onChange={setGuideVocal} />
-                        <SliderRow label="Stereo Widener" value={stereoWidth} min={0} max={1} step={0.05} onChange={setStereoWidth} />
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <SliderRow label="Hall Reverb" value={karaokeReverb} min={0} max={0.4} step={0.02} onChange={setKaraokeReverb} />
-                  <SliderRow label="Key Shift (semitones)" value={semitones} min={-4} max={4} step={1} unit=" st" onChange={setSemitones} />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <SliderRow label="Bass (120 Hz)" value={bassDb} min={-8} max={10} step={0.5} unit=" dB" onChange={setBassDb} />
-                  <SliderRow label="Clarity (2.8 kHz)" value={clarityDb} min={-6} max={8} step={0.5} unit=" dB" onChange={setClarityDb} />
-                  <SliderRow label="Air (9.5 kHz)" value={trebleDb} min={-6} max={8} step={0.5} unit=" dB" onChange={setTrebleDb} />
-                </div>
-
-                <p className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 px-3 py-2 text-[10px] text-[var(--text-secondary)]">
-                  Uses 2048-pt STFT frequency-domain azimuth masking (up to −38 dB on centered vocals while protecting bass &amp; panned instruments). Pure mono tracks automatically fall back to spectral formant-band attenuation. Note: studio neural AI stem separation cannot run offline in lightweight JS.
-                </p>
-              </div>
-            )}
-
             {activeTool === 'spatial-8d' && (
               <div className="space-y-3">
                 <div className="flex flex-wrap gap-1.5">
-                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('8d')}>8D Circle (4s)</Button>
-                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('16d')}>16D Elevated Wave</Button>
-                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('club')}>Fast Club Orbit</Button>
-                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('cinema')}>Slow Cinema</Button>
+                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('8d')}>8D</Button>
+                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('16d')}>16D</Button>
+                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('fast')}>Fast 8D</Button>
+                  <Button size="xs" variant="outline" onClick={() => applySpatialPreset('calm')}>Calm 8D</Button>
                 </div>
                 <div className="flex flex-col items-center gap-4 sm:flex-row">
                   <SpatialOrbitRadar
-                    orbitHz={orbitHz}
+                    orbitHz={1 / orbitSec}
                     panDepth={panDepth}
-                    elevation={elevation}
+                    elevation={spatialMode === '16d' ? 1 : 0}
                     currentTimeSec={compareMode === 'processed' && result ? outputTime : sourceTime}
                     isPlaying={compareMode === 'processed' ? outputPlaying : sourcePlaying}
                   />
                   <div className="flex-1 w-full space-y-2.5">
-                    <div className="flex items-center gap-2 rounded-md border border-cyan-500/25 bg-cyan-500/10 px-3 py-2 text-[10px] text-cyan-200">
-                      <Headphones className="h-4 w-4 shrink-0" />
-                      <span>True HRTF binaural orbit + rear-of-head pinna darkening. Put on stereo headphones!</span>
-                    </div>
-                    <SliderRow label="Orbit Speed" value={orbitHz} min={0.08} max={0.6} step={0.01} unit=" Hz" onChange={setOrbitHz} />
-                    <SliderRow label="Pan Depth (L↔R)" value={panDepth} min={0.3} max={1.0} step={0.02} onChange={setPanDepth} />
-                    <SliderRow label="3D Elevation Wave (16D)" value={elevation} min={0} max={1.0} step={0.05} onChange={setElevation} />
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <SliderRow label="Room Radius" value={spatialDist} min={1.4} max={4.0} step={0.1} unit="m" onChange={setSpatialDist} />
-                      <SliderRow label="Reverb" value={spatialReverb} min={0} max={0.65} step={0.02} onChange={setSpatialReverb} />
-                      <SliderRow label="Warm Bass" value={spatialBassDb} min={0} max={8} step={0.5} unit=" dB" onChange={setSpatialBassDb} />
-                    </div>
+                    <p className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
+                      <Headphones className="mt-0.5 h-4 w-4 shrink-0" />
+                      {spatialMode === '16d'
+                        ? 'The voice and the instruments circle you in opposite directions. Use headphones.'
+                        : 'The whole song circles your head. Use headphones.'}
+                    </p>
+                    <SliderRow label="Time for one circle" value={orbitSec} min={4} max={24} step={0.5} unit=" s" onChange={setOrbitSec} />
+                    <SliderRow label="How far it moves" value={panDepth} min={0.3} max={1} step={0.05} onChange={setPanDepth} />
+                    <SliderRow label="Room echo" value={spatialRoom} min={0} max={1} step={0.05} onChange={setSpatialRoom} />
+                    <SliderRow label="Bass" value={spatialBassDb} min={-3} max={8} step={0.5} unit=" dB" onChange={setSpatialBassDb} />
                   </div>
                 </div>
               </div>
@@ -1216,32 +1054,6 @@ export function AudioToolsPage() {
                 </div>
                 <SliderRow label="Pitch Shift (Independent Key)" value={ptSemitones} min={-12} max={12} step={1} unit=" st" onChange={setPtSemitones} />
                 <SliderRow label="Tempo Speed (Keeps Pitch!)" value={ptTempo} min={0.5} max={2.0} step={0.02} unit="×" onChange={setPtTempo} />
-              </div>
-            )}
-
-            {activeTool === 'stem-splitter' && (
-              <div className="space-y-2.5 text-xs text-[var(--text-secondary)]">
-                <p className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
-                  Splits the audio using phase-coherent 4th-order Linkwitz-Riley crossovers into 4 playable stems: <strong>Sub &amp; Bass</strong> (20–200 Hz), <strong>Body &amp; Instruments</strong> (200 Hz–1 kHz), <strong>Lead / Vocal Range</strong> (1–4.5 kHz), and <strong>Air / Hats / Shimmer</strong> (4.5–20 kHz).
-                </p>
-                {stems.length > 0 && (
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    {stems.map((s) => (
-                      <div key={s.id} className="space-y-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 p-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="font-semibold text-[var(--text-primary)]">{s.label}</div>
-                            <div className="text-[10px] text-[var(--text-muted)]">{s.rangeLabel}</div>
-                          </div>
-                          <Button size="xs" variant="outline" onClick={() => triggerBlobDownload(s.blob, s.filename)}>
-                            <Download className="h-3 w-3" /> WAV
-                          </Button>
-                        </div>
-                        <audio controls src={s.url} className="h-8 w-full" />
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
             )}
 
@@ -1491,7 +1303,7 @@ export function AudioToolsPage() {
               <div className="flex min-h-[200px] flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-subtle)] p-6 text-center text-xs text-[var(--text-muted)]">
                 <FileAudio className="mb-2 h-8 w-8 opacity-45" />
                 <p>Upload a track, drag the <strong className="text-emerald-300">vertical</strong> <strong className="text-cyan-300">cut lines</strong> on the waveform, listen live, then click <strong className="text-[var(--text-secondary)]">Process</strong>.</p>
-                <p className="mt-1.5 text-[10px]">All STFT, HRTF &amp; FFmpeg processing runs locally on your device.</p>
+                <p className="mt-1.5 text-[10px]">Your song never leaves this device.</p>
               </div>
             )}
           </div>
