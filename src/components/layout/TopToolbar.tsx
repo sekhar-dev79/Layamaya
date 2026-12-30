@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Save,
@@ -13,6 +13,7 @@ import {
   FilePlus2,
   Keyboard,
   Maximize2,
+  Search,
   Sun,
   Moon,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import type { AppThemeId } from '@/types';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useSettingsStore } from '@/stores/useSettingsStore';
+import { saveProject } from '@/hooks/useAutosave';
 import { computeAspectPresetDimensions } from '@/utils/dimensions';
 import { resolveAppTheme } from '@/config/appThemes';
 import { LayamayaMark } from '@/components/common/LayamayaLogo';
@@ -28,18 +30,21 @@ import { Button, IconButton, cn } from '@/components/common/ui';
 
 const NAV_LINKS = [
   { to: '/studio', label: 'Studio' },
-  { to: '/library', label: 'Audio' },
-  { to: '/tools', label: 'Tools' },
-  { to: '/gallery', label: 'Gallery' },
+  { to: '/library', label: 'Songs' },
+  { to: '/tools', label: 'Audio tools' },
+  { to: '/gallery', label: 'Styles' },
   { to: '/templates', label: 'Templates' },
+  { to: '/presets', label: 'Colors' },
   { to: '/projects', label: 'Projects' },
-  { to: '/presets', label: 'Presets' },
   { to: '/exports', label: 'Exports' },
   { to: '/help', label: 'Help' },
 ];
 
+const IS_APPLE = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+
 export function TopToolbar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const isStudio = location.pathname === '/studio';
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
@@ -48,7 +53,6 @@ export function TopToolbar() {
   const dirty = useProjectStore((s) => s.dirty);
   const undoStackLen = useProjectStore((s) => s.undoStack.length);
   const redoStackLen = useProjectStore((s) => s.redoStack.length);
-  const saveCurrentProject = useProjectStore((s) => s.saveCurrentProject);
   const newProject = useProjectStore((s) => s.newProject);
   const renameProject = useProjectStore((s) => s.renameProject);
   const changeAspectRatio = useProjectStore((s) => s.changeAspectRatio);
@@ -63,6 +67,7 @@ export function TopToolbar() {
   const setPreviewQuality = useEditorStore((s) => s.setPreviewQuality);
   const setExportDialogOpen = useEditorStore((s) => s.setExportDialogOpen);
   const setFullscreenPreview = useEditorStore((s) => s.setFullscreenPreview);
+  const setPaletteOpen = useEditorStore((s) => s.setPaletteOpen);
   const setShortcutsDialogOpen = useEditorStore((s) => s.setShortcutsDialogOpen);
   const pushToast = useEditorStore((s) => s.pushToast);
   const appTheme = useSettingsStore((s) => s.settings.appTheme);
@@ -71,11 +76,6 @@ export function TopToolbar() {
   const toggleQuickTheme = () => {
     const next: AppThemeId = isLightUi ? 'raga-night' : 'raga-dawn';
     updateSettings({ appTheme: next });
-  };
-
-  const handleSave = async () => {
-    await saveCurrentProject();
-    pushToast({ kind: 'success', title: 'Project saved locally' });
   };
 
   return (
@@ -170,7 +170,7 @@ export function TopToolbar() {
               <FolderOpen className="h-3.5 w-3.5" />
             </IconButton>
           </Link>
-          <IconButton label="Save project (Ctrl+S)" onClick={() => void handleSave()}>
+          <IconButton label="Save project (Ctrl+S)" onClick={() => void saveProject(true)}>
             <Save className="h-3.5 w-3.5" />
           </IconButton>
           <div className="mx-1 h-4 w-px bg-[var(--border-subtle)]" />
@@ -221,7 +221,7 @@ export function TopToolbar() {
             <IconButton label="Undo" size="xs" disabled={undoStackLen === 0} onClick={undo}>
               <Undo2 className="h-3.5 w-3.5" />
             </IconButton>
-            <IconButton label="Save project" size="xs" onClick={() => void handleSave()}>
+            <IconButton label="Save project" size="xs" onClick={() => void saveProject(true)}>
               <Save className="h-3.5 w-3.5" />
             </IconButton>
           </div>
@@ -229,12 +229,26 @@ export function TopToolbar() {
         {isStudio && (
           <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Workspace pages">
             <Link to="/" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Home</Link>
-            <Link to="/gallery" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Gallery</Link>
+            <Link to="/gallery" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Styles</Link>
             <Link to="/templates" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Templates</Link>
-            <Link to="/library" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Library</Link>
+            <Link to="/library" className="rounded px-2 py-1 text-[11px] text-[var(--text-secondary)] no-underline hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">Songs</Link>
           </nav>
         )}
 
+        {!isStudio && (
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="hidden h-8 w-52 cursor-pointer items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 text-left text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] xl:flex"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="flex-1">Search the app</span>
+            <kbd className="font-sans text-[11px] text-[var(--text-muted)]">{IS_APPLE ? '⌘K' : 'Ctrl K'}</kbd>
+          </button>
+        )}
+        <IconButton label="Search the app (Ctrl+K)" onClick={() => setPaletteOpen(true)} className={cn(!isStudio && 'xl:hidden')}>
+          <Search className="h-3.5 w-3.5" />
+        </IconButton>
         <IconButton label="Keyboard shortcuts" className="hidden lg:inline-flex" onClick={() => setShortcutsDialogOpen(true)}>
           <Keyboard className="h-3.5 w-3.5" />
         </IconButton>
@@ -250,7 +264,10 @@ export function TopToolbar() {
           variant="primary"
           size="sm"
           className={cn(!isStudio && 'max-lg:hidden')}
-          onClick={() => setExportDialogOpen(true)}
+          onClick={() => {
+            setExportDialogOpen(true);
+            if (!isStudio) navigate('/studio');
+          }}
         >
           <Download className="h-3.5 w-3.5" />
           Export

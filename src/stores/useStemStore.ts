@@ -64,7 +64,7 @@ interface StemState {
   setSemitones: (semitones: number) => void;
   setMetronome: (on: boolean) => void;
   setLoop: (loop: { start: number; end: number } | null) => void;
-  renderMix: () => Promise<{ blob: Blob; durationSec: number } | null>;
+  renderMix: () => Promise<{ blob: Blob; durationSec: number; channels: Float32Array[]; sampleRate: number } | null>;
   renderLane: (id: StemId) => Blob | null;
 }
 
@@ -388,7 +388,10 @@ export const useStemStore = create<StemState>((set, get) => {
       try {
         const channels = await renderStemMix(pcm, MODEL_RATE, mixerState(), (rendering) => set({ rendering }));
         const limited = await runAudioJob('limit', channels, MODEL_RATE, -0.5);
-        return { blob: encodeChannelsToWavBlob(limited, MODEL_RATE), durationSec: limited[0].length / MODEL_RATE };
+        return {
+          blob: encodeChannelsToWavBlob(limited, MODEL_RATE), durationSec: limited[0].length / MODEL_RATE,
+          channels: limited, sampleRate: MODEL_RATE,
+        };
       } finally {
         set({ rendering: null });
       }

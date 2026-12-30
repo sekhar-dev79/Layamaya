@@ -21,6 +21,42 @@ export interface MultiVizCombo {
 
 export const MULTI_VIZ_COMBOS: MultiVizCombo[] = [
   {
+    id: 'combo-tree-birds',
+    name: 'Blossom Tree + Starlings',
+    description: 'A blossoming tree with a flock turning in the sky behind it.',
+    layers: [
+      { pluginId: 'particles-murmuration', name: 'Starling Flock', blendMode: 'source-over', band: 'treble', x: 0.5, y: 0.3, width: 1, height: 0.5, opacity: 0.75 },
+      { pluginId: 'special-blossom-tree', name: 'Blossom Tree', blendMode: 'source-over', band: 'all', x: 0.5, y: 0.52, width: 0.96, height: 0.7, opacity: 1 },
+    ],
+  },
+  {
+    id: 'combo-temple-lanterns',
+    name: 'Temple Towers + Lanterns',
+    description: 'Temple towers light up while paper lanterns rise behind them.',
+    layers: [
+      { pluginId: 'particles-sky-lanterns', name: 'Sky Lanterns', blendMode: 'screen', band: 'treble', x: 0.5, y: 0.42, width: 1, height: 0.84, opacity: 0.7 },
+      { pluginId: 'bars-gopuram', name: 'Temple Towers', blendMode: 'source-over', band: 'all', x: 0.5, y: 0.56, width: 0.96, height: 0.7, opacity: 1 },
+    ],
+  },
+  {
+    id: 'combo-moire-ferro',
+    name: 'Moiré + Ferrofluid',
+    description: 'Shimmering rings around a spiked drop of liquid metal.',
+    layers: [
+      { pluginId: 'radial-moire', name: 'Moiré Rings', blendMode: 'screen', band: 'mid', x: 0.5, y: 0.46, width: 1, height: 0.8, opacity: 0.5 },
+      { pluginId: 'special-ferrofluid', name: 'Ferrofluid', blendMode: 'source-over', band: 'bass', x: 0.5, y: 0.46, width: 0.9, height: 0.6, opacity: 1 },
+    ],
+  },
+  {
+    id: 'combo-map-title',
+    name: 'Contour Map + Big Title',
+    description: 'Moving map lines behind your stretched song title.',
+    layers: [
+      { pluginId: 'wave-topographic', name: 'Contour Map', blendMode: 'source-over', band: 'bass', x: 0.5, y: 0.5, width: 1, height: 1, opacity: 0.45 },
+      { pluginId: 'special-kinetic-title', name: 'Kinetic Title', blendMode: 'source-over', band: 'all', x: 0.5, y: 0.46, width: 0.96, height: 0.5, opacity: 1 },
+    ],
+  },
+  {
     id: 'combo-ball-floor-bars',
     name: 'Beat Ball + Stage Bars',
     description: 'Bouncing glossy ball paired with mirrored stage reflection bars.',

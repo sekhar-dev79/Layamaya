@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { APP_THEMES } from '@/config/appThemes';
+import { BASIC_BACKGROUNDS, DRAWN_BACKGROUNDS } from '@/config/backgrounds';
+import { MULTI_VIZ_COMBOS } from '@/templates/multiCombos';
 import { ALL_VISUALIZERS } from '@/visualizers/registry';
 import { VISUALIZATION_THEMES } from '@/themes/visualizationThemes';
 import { BUILTIN_TEMPLATES, createDefaultProject } from '@/templates/builtinTemplates';
@@ -7,9 +11,21 @@ import { exportLrc, exportSrt, findActiveLyricIndex, parseLrc, parseSrt } from '
 import { validateAndMigrateProject, validatePaletteImport } from '@/schemas/projectSchema';
 import { useProjectStore } from '@/stores/useProjectStore';
 
+const contrast = (a: string, b: string) => {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => {
+      const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return r * 0.2126 + g * 0.7152 + bl * 0.0722;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
 describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
-  it('registers all 136 distinct visualizations with unique IDs and names', () => {
-    expect(ALL_VISUALIZERS.length).toBe(136);
+  it('registers all 150 distinct visualizations with unique IDs and names', () => {
+    expect(ALL_VISUALIZERS.length).toBe(150);
     const ids = new Set(ALL_VISUALIZERS.map((v) => v.id));
     expect(ids.size).toBe(ALL_VISUALIZERS.length);
     const names = new Set(ALL_VISUALIZERS.map((v) => v.name));
@@ -17,11 +33,11 @@ describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
     expect(ALL_VISUALIZERS.filter((v) => v.is3D).length).toBe(16);
   });
 
-  it('includes 62 unique visualization themes and 56 valid templates', () => {
-    expect(VISUALIZATION_THEMES.length).toBe(62);
-    expect(new Set(VISUALIZATION_THEMES.map((t) => t.id)).size).toBe(62);
-    expect(BUILTIN_TEMPLATES.length).toBe(56);
-    expect(new Set(BUILTIN_TEMPLATES.map((t) => t.id)).size).toBe(56);
+  it('includes 72 unique visualization themes and 70 valid templates', () => {
+    expect(VISUALIZATION_THEMES.length).toBe(72);
+    expect(new Set(VISUALIZATION_THEMES.map((t) => t.id)).size).toBe(72);
+    expect(BUILTIN_TEMPLATES.length).toBe(70);
+    expect(new Set(BUILTIN_TEMPLATES.map((t) => t.id)).size).toBe(70);
     const vizIds = new Set(ALL_VISUALIZERS.map((v) => v.id));
     const themeIds = new Set(VISUALIZATION_THEMES.map((t) => t.id));
     for (const tpl of BUILTIN_TEMPLATES) {
@@ -32,6 +48,33 @@ describe('Visualizers, Keyframes, Lyrics, Schemas & Undo/Redo', () => {
           for (const item of layer.sequence?.items ?? []) expect(vizIds.has(item.pluginId)).toBe(true);
         }
       }
+    }
+  });
+
+  it('lists every background once, with light ones marked as light', () => {
+    const styles = [...BASIC_BACKGROUNDS, ...DRAWN_BACKGROUNDS].map((b) => b.style);
+    expect(new Set(styles).size).toBe(styles.length);
+    for (const b of DRAWN_BACKGROUNDS) expect(b.style.startsWith('light-'), b.style).toBe(b.polarity === 'light');
+    const known = new Set<string>(styles);
+    for (const tpl of BUILTIN_TEMPLATES) {
+      for (const layer of tpl.layers) if (layer.type === 'background') expect(known.has(layer.style), tpl.id).toBe(true);
+    }
+  });
+
+  it('gives every combo and app theme working parts', () => {
+    const vizIds = new Set(ALL_VISUALIZERS.map((v) => v.id));
+    for (const combo of MULTI_VIZ_COMBOS) for (const l of combo.layers) expect(vizIds.has(l.pluginId), combo.id).toBe(true);
+    const css = readFileSync('src/index.css', 'utf8');
+    for (const theme of APP_THEMES) {
+      const block = css.split(`[data-theme="${theme.id}"] {`)[1]?.split('}')[0] ?? '';
+      expect(block, theme.id).toContain(`--bg-app: ${theme.colors[0]};`);
+      expect(block, theme.id).toContain(`--accent: ${theme.colors[2]};`);
+      expect(block, theme.id).toContain(`color-scheme: ${theme.tone};`);
+      const ink = (name: string) => block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))![1];
+      // Text and buttons must stay readable in every theme
+      expect(contrast(ink('text-primary'), ink('bg-surface')), theme.id).toBeGreaterThan(10);
+      expect(contrast(ink('text-secondary'), ink('bg-surface')), theme.id).toBeGreaterThan(5);
+      expect(contrast(ink('accent-fg'), ink('accent')), theme.id).toBeGreaterThan(4.5);
     }
   });
 

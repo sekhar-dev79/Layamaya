@@ -26,6 +26,7 @@ import type {
   TextAnimation,
 } from '@/types';
 import { Button, IconButton, SectionTitle, SelectRow, SliderRow, SwitchRow, cn } from '@/components/common/ui';
+import { LAYER_TYPE_LABELS } from '@/config/layerTypes';
 import { createId } from '@/utils/random';
 import { hexToRgb, isValidHex, rgbToHsl } from '@/utils/color';
 
@@ -84,8 +85,8 @@ export function PropertyInspector() {
             onChange={(e) => updateLayer(selected.id, (l) => ({ ...l, name: e.target.value }), 'layer-rename')}
             className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-[var(--text-primary)] focus:outline-none focus:underline"
           />
-          <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9px] font-medium uppercase text-[var(--text-muted)]">
-            {selected.type}
+          <span className="rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+            {LAYER_TYPE_LABELS[selected.type]}
           </span>
         </div>
         <div className="mt-2 flex gap-0.5 rounded-md bg-[var(--bg-input)] p-0.5">
@@ -128,7 +129,7 @@ export function PropertyInspector() {
                   updateLayer(selected.id, (l) => (l.type === 'visualization' ? { ...l, glowIntensity } : l), 'viz-glow')
                 }
               />
-              {plugin.controls.length > 0 && <SectionTitle>Pattern Controls</SectionTitle>}
+              {plugin.controls.length > 0 && <SectionTitle>Shape and motion</SectionTitle>}
               {plugin.controls.map((ctrl) => {
                 const rawVal = selected.config[ctrl.key] ?? ctrl.defaultValue;
                 if (ctrl.type === 'slider' || ctrl.type === 'number') {
@@ -224,7 +225,7 @@ export function PropertyInspector() {
               />
             </label>
             <SelectRow
-              label="Font Family (Unicode & Indic)"
+              label="Font"
               value={selected.fontFamily}
               options={[
                 ...MULTILINGUAL_FONT_OPTIONS.map((f) => ({ label: f.label, value: f.value })),
@@ -315,7 +316,7 @@ export function PropertyInspector() {
               }
             />
             <SliderRow
-              label="Background Pill"
+              label="Box behind the text"
               value={selected.backgroundOpacity}
               min={0}
               max={0.95}
@@ -374,7 +375,7 @@ export function PropertyInspector() {
               onChange={(mask) => updateLayer(selected.id, (l) => (l.type === 'image' ? { ...l, mask } : l))}
             />
             <SelectRow<ImageAnimation>
-              label="Audio-Reactive Animation"
+              label="Moves with the song"
               value={selected.animation}
               options={[
                 { label: 'None', value: 'none' },
@@ -520,7 +521,7 @@ export function PropertyInspector() {
               );
             })}
 
-            <SectionTitle>Gradient Stops</SectionTitle>
+            <SectionTitle>Colors of the gradient</SectionTitle>
             <div
               className="h-5 w-full rounded border border-[var(--border-subtle)]"
               style={{
@@ -594,7 +595,7 @@ export function PropertyInspector() {
             <SliderRow label="Rotation" value={selected.transform.rotation} min={-180} max={180} step={1} unit="°" defaultValue={0} onChange={(rotation) => updateLayerTransform(selected.id, { rotation }, 'tr-r')} />
             <SliderRow label="Opacity" value={selected.transform.opacity} min={0} max={1} step={0.02} defaultValue={1} onChange={(opacity) => updateLayerTransform(selected.id, { opacity }, 'tr-o')} />
 
-            <SectionTitle>Quick Alignment & Flip</SectionTitle>
+            <SectionTitle>Align and flip</SectionTitle>
             <div className="flex flex-wrap gap-1">
               <Button size="xs" onClick={() => updateLayerTransform(selected.id, { x: 0.5 })}>Center H</Button>
               <Button size="xs" onClick={() => updateLayerTransform(selected.id, { y: 0.5 })}>Center V</Button>
@@ -611,7 +612,7 @@ export function PropertyInspector() {
         {tab === 'audio' && (
           <div className="space-y-2.5">
             <SelectRow<AudioBandKey>
-              label="Reactivity Band"
+              label="Follows this part of the sound"
               value={selected.reactivity.band}
               options={[
                 { label: 'Full Spectrum', value: 'all' },
@@ -627,7 +628,7 @@ export function PropertyInspector() {
               onChange={(band) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, band } }))}
             />
             <SelectRow<ResponseCurve>
-              label="Response Curve"
+              label="Response"
               value={selected.reactivity.responseCurve}
               options={[
                 { label: 'Square Root (Balanced)', value: 'sqrt' },
@@ -645,9 +646,9 @@ export function PropertyInspector() {
             <SliderRow label="Release Speed" value={selected.reactivity.release} min={0.02} max={0.8} step={0.02} defaultValue={0.14} onChange={(release) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, release } }), 'aud-rel')} />
             <SliderRow label="Noise Threshold" value={selected.reactivity.noiseThreshold} min={0} max={0.4} step={0.01} defaultValue={0.02} onChange={(noiseThreshold) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, noiseThreshold } }), 'aud-nt')} />
             <SliderRow label="Beat Intensity" value={selected.reactivity.beatIntensity} min={0} max={2} step={0.05} defaultValue={1} onChange={(beatIntensity) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, beatIntensity } }), 'aud-bi')} />
-            <SwitchRow label="Logarithmic Mapping" checked={selected.reactivity.logarithmic} onChange={(logarithmic) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, logarithmic } }))} />
-            <SwitchRow label="Dynamic Normalization" checked={selected.reactivity.dynamicNormalization} onChange={(dynamicNormalization) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, dynamicNormalization } }))} />
-            <SwitchRow label="Peak Hold" checked={selected.reactivity.peakHold} onChange={(peakHold) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, peakHold } }))} />
+            <SwitchRow label="Spread low notes wider" checked={selected.reactivity.logarithmic} onChange={(logarithmic) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, logarithmic } }))} />
+            <SwitchRow label="Even out quiet and loud parts" checked={selected.reactivity.dynamicNormalization} onChange={(dynamicNormalization) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, dynamicNormalization } }))} />
+            <SwitchRow label="Hold the peaks" checked={selected.reactivity.peakHold} onChange={(peakHold) => updateLayer(selected.id, (l) => ({ ...l, reactivity: { ...l.reactivity, peakHold } }))} />
           </div>
         )}
 

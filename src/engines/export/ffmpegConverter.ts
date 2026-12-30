@@ -24,9 +24,7 @@ export async function convertWithFfmpeg(params: {
 
   onProgress({
     stage: 'converting',
-    message: caps.crossOriginIsolated
-      ? 'Loading FFmpeg.wasm encoder module...'
-      : 'Loading FFmpeg.wasm (single-thread fallback — cross-origin isolation inactive)...',
+    message: 'Loading the converter',
     progress: 0.05,
     framesRendered: 0,
     totalFrames: 0,
@@ -45,7 +43,7 @@ export async function convertWithFfmpeg(params: {
     const p = Math.max(0, Math.min(1, progress || 0));
     onProgress({
       stage: 'converting',
-      message: `Converting to ${outputContainer.toUpperCase()} (${Math.round(p * 100)}%)...`,
+      message: `Turning it into ${outputContainer.toUpperCase()}`,
       progress: 0.15 + p * 0.8,
       framesRendered: 0,
       totalFrames: 0,

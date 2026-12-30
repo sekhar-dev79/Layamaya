@@ -9,7 +9,6 @@ import {
   Download,
   Upload,
   Package,
-  Search,
 } from 'lucide-react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useEditorStore } from '@/stores/useEditorStore';
@@ -20,7 +19,9 @@ import {
 } from '@/services/projects/portableProject';
 import { triggerBlobDownload } from '@/services/sharing/shareService';
 import { formatDate, sanitizeFilename } from '@/utils/format';
-import { Badge, Button, IconButton } from '@/components/common/ui';
+import { ConfirmIconButton, EmptyState, LookCard, Page, PictureTag, SearchField } from '@/components/common/Page';
+import { Button, IconButton } from '@/components/common/ui';
+import { ProjectPreview } from '@/components/visualizer/CompositionPreview';
 
 export function ProjectsPage() {
   const navigate = useNavigate();
@@ -45,7 +46,7 @@ export function ProjectsPage() {
     if (!file) return;
     const res = await importProjectFile(file);
     if (!res.ok || !res.project) {
-      pushToast({ kind: 'error', title: 'Import failed', description: res.error });
+      pushToast({ kind: 'error', title: 'This file could not be opened', description: res.error });
       return;
     }
     setProject(res.project, false);
@@ -53,142 +54,117 @@ export function ProjectsPage() {
     if (res.missingAssets.length > 0) {
       pushToast({
         kind: 'warning',
-        title: 'Project imported with missing assets',
+        title: 'Opened, but some files are missing',
         description: res.missingAssets.join(', '),
       });
     } else {
-      pushToast({ kind: 'success', title: `Imported "${res.project.name}"` });
+      pushToast({ kind: 'success', title: `Opened ${res.project.name}` });
     }
     navigate('/studio');
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-6xl space-y-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">My Projects</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Save, restore, duplicate, or bundle projects into portable .vstudio.zip archives.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <input
-              ref={importRef}
-              type="file"
-              accept=".json,.zip"
-              className="hidden"
-              onChange={(e) => {
-                void handleImport(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <Button variant="secondary" onClick={() => importRef.current?.click()}>
-              <Upload className="h-3.5 w-3.5" /> Import JSON / ZIP
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                newProject();
-                navigate('/studio');
-              }}
-            >
-              <FilePlus2 className="h-3.5 w-3.5" /> New Project
-            </Button>
-          </div>
-        </div>
-
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
+    <Page
+      title="My projects"
+      intro="Saved in this browser as you work. Download the ones that matter, so they also exist outside it."
+      actions={
+        <>
           <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search projects..."
-            className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-8 text-xs"
+            ref={importRef}
+            type="file"
+            accept=".json,.zip"
+            className="hidden"
+            onChange={(e) => {
+              void handleImport(e.target.files?.[0]);
+              e.target.value = '';
+            }}
           />
-        </div>
-
+          <Button variant="outline" size="lg" onClick={() => importRef.current?.click()}>
+            <Upload className="h-4 w-4" /> Open a project file
+          </Button>
+          <Button
+            variant="primary"
+            size="lg"
+            onClick={() => {
+              newProject();
+              navigate('/studio');
+            }}
+          >
+            <FilePlus2 className="h-4 w-4" /> New project
+          </Button>
+        </>
+      }
+    >
+      {savedProjects.length > 3 && <SearchField value={search} onChange={setSearch} placeholder="Search your projects" />}
+      {filtered.length === 0 ? (
+        <EmptyState icon={<FolderOpen />} title={search ? 'No project has that name' : 'No projects yet'}>
+          {search ? 'Try a shorter word.' : 'Start one, or open a project file you saved earlier.'}
+        </EmptyState>
+      ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => {
             const isCurrent = p.id === project.id;
             return (
-              <div
+              <LookCard
                 key={p.id}
-                className={`flex flex-col overflow-hidden rounded-lg border bg-[var(--bg-surface)] ${
-                  isCurrent ? 'border-[var(--accent)]' : 'border-[var(--border-subtle)]'
-                }`}
-              >
-                <div
-                  className="flex h-24 items-end justify-between p-3"
-                  style={{
-                    background: `linear-gradient(135deg, ${p.palette.primary}66, ${p.palette.secondary}44, ${p.palette.background})`,
-                  }}
-                >
-                  <Badge>{p.canvas.aspectRatioId} · {p.canvas.width}×{p.canvas.height}</Badge>
-                  {isCurrent && <Badge variant="accent">Active</Badge>}
-                </div>
-                <div className="flex flex-1 flex-col justify-between gap-3 p-3.5">
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="truncate text-sm font-semibold text-[var(--text-primary)]">{p.name}</h2>
-                      <IconButton
-                        label="Favorite project"
-                        active={p.favorite}
-                        size="xs"
-                        onClick={() => void toggleFavoriteProject(p.id)}
-                      >
-                        <Star className="h-3.5 w-3.5" fill={p.favorite ? 'currentColor' : 'none'} />
-                      </IconButton>
-                    </div>
-                    <div className="mt-1 text-[10px] text-[var(--text-muted)]">
-                      Updated {formatDate(p.updatedAt)} · {p.layers.length} layers
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      variant="primary"
-                      size="xs"
-                      onClick={() => {
-                        void openProjectById(p.id).then(() => navigate('/studio'));
-                      }}
-                    >
-                      <FolderOpen className="h-3 w-3" /> Open
-                    </Button>
-                    <IconButton label="Export lightweight JSON" onClick={() => triggerBlobDownload(serializeLightweightProject(p), `${sanitizeFilename(p.name)}.project.json`)}>
-                      <Download className="h-3.5 w-3.5" />
+                title={p.name}
+                note={`${formatDate(p.updatedAt)}, ${p.layers.length} ${p.layers.length === 1 ? 'layer' : 'layers'}`}
+                useLabel="Open project"
+                active={isCurrent}
+                tags={
+                  <>
+                    {isCurrent && <PictureTag>Open now</PictureTag>}
+                    <PictureTag>{p.canvas.aspectRatioId}</PictureTag>
+                  </>
+                }
+                preview={() => <ProjectPreview project={isCurrent ? project : p} />}
+                onUse={() => void openProjectById(p.id).then(() => navigate('/studio'))}
+                footer={
+                  <>
+                    <IconButton label={p.favorite ? 'Remove from favorites' : 'Add to favorites'} active={p.favorite} size="md" onClick={() => void toggleFavoriteProject(p.id)}>
+                      <Star className="h-4 w-4" fill={p.favorite ? 'currentColor' : 'none'} />
+                    </IconButton>
+                    <IconButton label="Make a copy" size="md" onClick={() => void duplicateProject(p.id)}>
+                      <Copy className="h-4 w-4" />
                     </IconButton>
                     <IconButton
-                      label="Export portable ZIP package"
+                      label="Download with its pictures and songs (ZIP)"
+                      size="md"
                       disabled={zippingId === p.id}
                       onClick={async () => {
                         setZippingId(p.id);
                         try {
                           const res = await exportPortableProjectZip(p);
                           triggerBlobDownload(res.blob, res.filename);
-                          pushToast({ kind: 'success', title: `Exported ${res.filename}` });
+                          pushToast({ kind: 'success', title: `Downloaded ${res.filename}` });
                         } catch (err) {
-                          pushToast({ kind: 'error', title: 'ZIP export failed', description: err instanceof Error ? err.message : '' });
+                          pushToast({ kind: 'error', title: 'The project could not be packed', description: err instanceof Error ? err.message : '' });
                         } finally {
                           setZippingId(null);
                         }
                       }}
                     >
-                      <Package className="h-3.5 w-3.5" />
+                      <Package className="h-4 w-4" />
                     </IconButton>
-                    <IconButton label="Duplicate project" onClick={() => void duplicateProject(p.id)}>
-                      <Copy className="h-3.5 w-3.5" />
+                    <IconButton
+                      label="Download the project only (small file)"
+                      size="md"
+                      onClick={() => triggerBlobDownload(serializeLightweightProject(p), `${sanitizeFilename(p.name)}.project.json`)}
+                    >
+                      <Download className="h-4 w-4" />
                     </IconButton>
-                    <IconButton label="Delete project" onClick={() => void deleteProject(p.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </div>
-                </div>
-              </div>
+                    <span className="ml-auto">
+                      <ConfirmIconButton label="Delete project" confirmLabel="Delete for good" onConfirm={() => void deleteProject(p.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </ConfirmIconButton>
+                    </span>
+                  </>
+                }
+              />
             );
           })}
         </div>
-      </div>
-    </div>
+      )}
+    </Page>
   );
 }

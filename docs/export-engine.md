@@ -17,7 +17,7 @@ Visualizer Studio never fakes exports or renames file extensions. All exports pr
 - Available when `canvas.captureStream` and `MediaRecorder` are supported.
 - Combines canvas video stream with `MediaStreamAudioDestinationNode` audio stream from an isolated playback element bound to the trimmed audio range.
 - Probes exact supported MIME types using `MediaRecorder.isTypeSupported`.
-- Clearly labeled as **Real-Time Recording** in the Export Dialog (1× speed playback).
+- The export dialog says that the video is recorded while it plays, and offers WebM where that is faster.
 
 ### Mode C: Optional Format Conversion (Lazy-Loaded FFmpeg.wasm)
 - Loaded dynamically on demand only when the user explicitly selects MOV conversion, animated GIF (explicitly labeled **silent — no audio**), or MP4 conversion on browsers lacking native H.264/AAC WebCodecs support.
@@ -25,7 +25,7 @@ Visualizer Studio never fakes exports or renames file extensions. All exports pr
 - Displays realistic device memory/duration warnings (especially for 4K or long-duration videos).
 
 ### Mode D: Image Snapshot Export
-- Exports the exact current frame (without editor overlays) as PNG, JPEG, or WebP at the configured export resolution.
+- Exports the moment the song is paused at (without editor overlays) as PNG, JPEG, or WebP at the configured export resolution. The 2.5 seconds before it are analyzed and drawn first, so styles that move or settle look the way they do in the video.
 
 ## Audio/Video Sync Verification
 - Offline mode computes every video timestamp strictly as `Math.round((frameIndex * 1_000_000) / fps)` microseconds and every audio chunk timestamp strictly from cumulative sample count (`Math.round((sampleOffset * 1_000_000) / sampleRate)`).

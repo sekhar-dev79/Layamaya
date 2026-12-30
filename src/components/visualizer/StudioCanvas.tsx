@@ -1,3 +1,4 @@
+import { LAYER_TYPE_LABELS } from '@/config/layerTypes';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Maximize2,
@@ -1116,8 +1117,8 @@ export function StudioCanvas({
                 ) : (
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate font-semibold">{menuLayer.name}</span>
-                    <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[9px] uppercase text-[var(--text-muted)]">
-                      {menuLayer.type}
+                    <span className="shrink-0 rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]">
+                      {LAYER_TYPE_LABELS[menuLayer.type]}
                     </span>
                   </div>
                 )}
@@ -1410,8 +1411,8 @@ export function StudioCanvas({
             {project.canvas.width}×{project.canvas.height}
           </span>
           {!isPlayingUi && (
-            <span className="hidden rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-sans text-[10px] text-[var(--text-muted)] xl:inline">
-              Drag styles, templates, themes or files onto canvas · Right-click for options
+            <span className="hidden rounded bg-[var(--bg-elevated)] px-1.5 py-0.5 font-sans text-[10px] text-[var(--text-muted)] min-[1700px]:inline">
+              Drag styles, colors or files onto the picture. Right-click for more.
             </span>
           )}
         </div>

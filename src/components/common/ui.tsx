@@ -222,6 +222,7 @@ export function SelectRow<T extends string | number>({
     <label className="block space-y-1">
       <span className="text-[11px] text-[var(--text-secondary)]">{label}</span>
       <select
+        aria-label={label}
         value={String(value)}
         onChange={(e) => {
           const found = options.find((o) => String(o.value) === e.target.value);
@@ -242,7 +243,7 @@ export function SelectRow<T extends string | number>({
 export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-1.5 pt-2 first:pt-0">
-      <h3 className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+      <h3 className="text-xs font-semibold text-[var(--text-primary)]">
         {children}
       </h3>
       {action}

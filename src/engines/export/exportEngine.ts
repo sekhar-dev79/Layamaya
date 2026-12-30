@@ -38,6 +38,8 @@ export interface RunExportOptions {
   reducedMotion: boolean;
   disableFlashing: boolean;
   fftSize: number;
+  /** For a still picture: the moment of the song to show */
+  stillTime?: number;
   signal: AbortSignal;
   onProgress: (progress: ExportProgress) => void;
   /** Optional File System Access API writable stream for bounded RAM 4K export */
@@ -115,8 +117,14 @@ async function ensureFontsReady(): Promise<void> {
 export async function exportSnapshotImage(options: {
   project: Project;
   media: CompositionMediaCache;
-  analysis: AudioAnalysisFrame;
+  /** Sound of the moment and of the short stretch before it, `fps` frames a second. The last one is the picture. */
+  frames: AudioAnalysisFrame[];
+  fps: number;
   time: number;
+  reducedMotion: boolean;
+  disableFlashing: boolean;
+  beatGrid: Awaited<ReturnType<typeof getTrackBeats>> | null;
+  signal: AbortSignal;
   trackMeta: { title: string; artist: string; album: string; duration: number };
   width: number;
   height: number;
@@ -136,20 +144,29 @@ export async function exportSnapshotImage(options: {
 
   const engine = new CompositionEngine();
   try {
-    engine.render({
-      ctx,
-      width: dim.width,
-      height: dim.height,
-      project: options.project,
-      analysis: options.analysis,
-      time: options.time,
-      dt: 1 / 30,
-      trackMeta: options.trackMeta,
-      media: options.media,
-      qualityScale: 1,
-      showEditorOverlays: false,
-      isExport: true,
-    });
+    const last = options.frames.length - 1;
+    // Styles that grow, fly or settle need the moments before it to look the way they do in the video
+    for (let i = 0; i <= last; i++) {
+      if (options.signal.aborted) throw new Error('Export cancelled.');
+      engine.render({
+        ctx,
+        width: dim.width,
+        height: dim.height,
+        project: options.project,
+        analysis: options.frames[i],
+        time: Math.max(0, options.time - (last - i) / options.fps),
+        dt: 1 / options.fps,
+        trackMeta: options.trackMeta,
+        media: options.media,
+        qualityScale: 1,
+        reducedMotion: options.reducedMotion,
+        disableFlashing: options.disableFlashing,
+        showEditorOverlays: false,
+        isExport: true,
+        beatGrid: options.beatGrid,
+      });
+      if (i % 6 === 5) await new Promise((r) => setTimeout(r, 0));
+    }
 
     const mimeType = `image/${options.format}`;
     const blob = await new Promise<Blob>((resolve, reject) => {
@@ -204,7 +221,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
     onProgress({ stage, message, progress, framesRendered, totalFrames, elapsedMs, etaMs });
   };
 
-  report('preflight', 'Validating dimensions and codec support...', 0.02);
+  report('preflight', 'Getting ready', 0.02);
 
   const dimCheck = validateCanvasDimensions(config.width, config.height, { requireEven: true });
   if (!dimCheck.valid) {
@@ -213,7 +230,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
   const width = dimCheck.width;
   const height = dimCheck.height;
 
-  report('loading-fonts', 'Waiting for fonts & visualizer modules...', 0.04);
+  report('loading-fonts', 'Loading fonts and styles', 0.04);
   await ensureFontsReady();
   const has3D = project.layers.some(
     (l) =>
@@ -230,7 +247,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
   const changesOnBeat = project.layers.some(
     (l) => l.visible && l.type === 'visualization' && usesSequence(l) && l.sequence.trigger !== 'seconds',
   );
-  if (changesOnBeat && audioBlob) report('loading-fonts', 'Finding the beats...', 0.05);
+  if (changesOnBeat && audioBlob) report('loading-fonts', 'Finding the beats', 0.05);
   const beatGrid = changesOnBeat && audioBlob ? await getTrackBeats(trackId ?? 'export', async () => audioBlob) : null;
 
   const range = getSelectedRange(project, trackMeta.duration);
@@ -240,11 +257,37 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
 
   // Snapshot fallback shortcut
   if (config.container === 'png' || config.container === 'jpeg' || config.container === 'webp') {
+    const at = Math.max(0, Math.min(trackMeta.duration, opts.stillTime ?? range.start));
+    const stillFps = 30;
+    const from = Math.max(0, at - 2.5);
+    let frames: AudioAnalysisFrame[] = [];
+    if (audioBlob && at - from > 0.1) {
+      report('analyzing-audio', 'Listening to this moment', 0.3);
+      const { buffer } = await prepareTrimmedAudioBuffer(audioBlob, from, at, 0, 0, config.audioSampleRate, 2);
+      const vizLayer = project.layers.find((l) => l.type === 'visualization');
+      frames = analyzeAudioOffline({
+        leftChannel: buffer.getChannelData(0),
+        rightChannel: buffer.getChannelData(1),
+        sampleRate: buffer.sampleRate,
+        fftSize: Math.min(4096, Math.max(512, opts.fftSize)),
+        fps: stillFps,
+        trimStart: 0,
+        trimEnd: at - from,
+        reactivity: vizLayer?.reactivity ?? project.layers[0].reactivity,
+      });
+    }
+    if (!frames.length) frames = [createEmptyAnalysisFrame(at)];
+    report('rendering', 'Drawing the picture', 0.6);
     const result = await exportSnapshotImage({
       project,
       media,
-      analysis: createEmptyAnalysisFrame(range.start),
-      time: range.start,
+      frames,
+      fps: stillFps,
+      time: at,
+      reducedMotion: opts.reducedMotion,
+      disableFlashing: opts.disableFlashing,
+      beatGrid,
+      signal,
       trackMeta,
       width,
       height,
@@ -252,7 +295,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
       quality: config.imageQuality,
       filename: config.filename,
     });
-    report('complete', 'Snapshot exported.', 1, 1, 1);
+    report('complete', 'Picture saved', 1, 1, 1);
     return result;
   }
 
@@ -306,7 +349,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
     throw new Error(probe.reason || 'Offline WebCodecs export is not supported for this configuration.');
   } else {
     // Graceful fallback to real-time MediaRecorder
-    report('preflight', `${probe.reason ?? 'WebCodecs unavailable.'} Falling back to Real-Time Recording...`, 0.06);
+    report('preflight', 'Starting the recording', 0.06);
     baseResult = await runMediaRecorderExport({
       ...opts,
       beatGrid,
@@ -338,7 +381,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
       throw new Error('Converted output file is empty.');
     }
     const finalName = `${sanitizeFilename(config.filename)}.${config.container}`;
-    report('complete', `Exported ${finalName}`, 1, totalFrames, totalFrames);
+    report('complete', `${finalName} is ready`, 1, totalFrames, totalFrames);
     return {
       ...baseResult,
       filename: finalName,
@@ -352,7 +395,7 @@ export async function runVideoExport(opts: RunExportOptions): Promise<ExportResu
     };
   }
 
-  report('complete', `Export ready: ${baseResult.filename}`, 1, totalFrames, totalFrames);
+  report('complete', `${baseResult.filename} is ready`, 1, totalFrames, totalFrames);
   return baseResult;
 }
 
@@ -404,7 +447,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
   let analysisFrames: AudioAnalysisFrame[] = [];
 
   if (audioBlob) {
-    report('decoding-audio', 'Decoding and trimming audio track...', 0.08, 0, totalFrames);
+    report('decoding-audio', 'Reading the song', 0.08, 0, totalFrames);
     const prepared = await prepareTrimmedAudioBuffer(
       audioBlob,
       range.start,
@@ -417,7 +460,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
     trimmedBuffer = prepared.buffer;
 
     if (signal.aborted) throw new Error('Export cancelled.');
-    report('analyzing-audio', 'Precomputing deterministic FFT audio analysis...', 0.14, 0, totalFrames);
+    report('analyzing-audio', 'Listening to the song', 0.14, 0, totalFrames);
 
     const leftCh = trimmedBuffer.getChannelData(0);
     const rightCh = trimmedBuffer.numberOfChannels > 1 ? trimmedBuffer.getChannelData(1) : leftCh;
@@ -434,7 +477,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
       trimEnd: range.duration,
       reactivity,
       onProgress: (frac) => {
-        report('analyzing-audio', `Analyzing audio (${Math.round(frac * 100)}%)...`, 0.14 + frac * 0.12, 0, totalFrames);
+        report('analyzing-audio', 'Listening to the song', 0.14 + frac * 0.12, 0, totalFrames);
       },
     });
   }
@@ -610,7 +653,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
 
       if (i % (pixelCount >= 6_000_000 ? 1 : 4) === 0 || i === totalFrames - 1) {
         const pct = 0.26 + ((i + 1) / totalFrames) * (includeAudio ? 0.56 : 0.68);
-        report('rendering', `Rendering frame ${i + 1} / ${totalFrames}`, pct, i + 1, totalFrames);
+        report('rendering', 'Drawing the video', pct, i + 1, totalFrames);
         // Yield to keep UI & GC responsive during heavy 4K encoding
         await new Promise((r) => setTimeout(r, 0));
       }
@@ -619,7 +662,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
     // Release analysis frames before audio encoding/muxing to free RAM early
     analysisFrames.length = 0;
 
-    report('muxing', 'Flushing video encoder...', includeAudio ? 0.84 : 0.94, totalFrames, totalFrames);
+    report('muxing', 'Finishing the picture', includeAudio ? 0.84 : 0.94, totalFrames, totalFrames);
     await videoEncoder.flush();
     videoEncoder.close();
     if (encoderError) throw encoderError;
@@ -627,7 +670,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
 
     // Encode trimmed audio buffer
     if (includeAudio && audioCodecString && trimmedBuffer) {
-      report('encoding-audio', 'Encoding synchronized audio track...', 0.88, totalFrames, totalFrames);
+      report('encoding-audio', 'Adding the sound', 0.88, totalFrames, totalFrames);
       let audioEncoderErr: Error | null = null;
       const audioEncoder = new AudioEncoder({
         output: (chunk, meta) => {
@@ -702,7 +745,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
       if (audioEncoderErr) throw audioEncoderErr;
     }
 
-    report('verifying', 'Finalizing & verifying container...', 0.96, totalFrames, totalFrames);
+    report('verifying', 'Checking the file', 0.96, totalFrames, totalFrames);
 
     let blob: Blob;
     const mimeType = container === 'mp4' ? 'video/mp4' : 'video/webm';
@@ -730,7 +773,7 @@ async function runWebCodecsOfflineExport(params: RunExportOptions & {
     }
 
     if (blob.size < 256) {
-      throw new Error('Export produced an unexpectedly empty video file.');
+      throw new Error('The video came out empty. Try again, or choose a smaller size.');
     }
 
     return {
@@ -804,7 +847,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
 
   const mimeType = getBestMediaRecorderMimeType(preferredContainer);
   if (!mimeType) {
-    throw new Error('Neither WebCodecs nor MediaRecorder supports video encoding in this browser.');
+    throw new Error('This browser cannot make videos. Open the app in Chrome or Edge.');
   }
   const actualContainer: 'mp4' | 'webm' = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
 
@@ -973,7 +1016,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
 
     recorder.onerror = () => {
       cleanup();
-      reject(new Error('MediaRecorder encountered an encoding error.'));
+      reject(new Error('The recording stopped because of an error in the browser. Try a smaller size.'));
     };
 
     recorder.onstop = () => {
@@ -982,7 +1025,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
       void (async () => {
         let blob = new Blob(chunks, { type: mimeType });
         if (blob.size < 256) {
-          reject(new Error('Recorded video is empty.'));
+          reject(new Error('The recording came out empty. Try again, and keep this tab open.'));
           return;
         }
         // Patch missing duration metadata on Chromium MediaRecorder files so desktop & mobile
@@ -1077,7 +1120,7 @@ async function runMediaRecorderExport(params: RunExportOptions & {
 
       frameCount += 1;
       const frac = Math.min(0.99, elapsedSec / range.duration);
-      report('recording', `Recording real-time (${Math.round(elapsedSec)}s / ${Math.round(range.duration)}s)...`, 0.08 + frac * 0.88, frameCount, totalFrames);
+      report('recording', `Recording, ${Math.round(elapsedSec)} of ${Math.round(range.duration)} seconds`, 0.08 + frac * 0.88, frameCount, totalFrames);
       rafId = requestAnimationFrame(renderLoop);
     };
 

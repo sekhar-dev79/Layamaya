@@ -206,7 +206,19 @@ export type BackgroundStyle =
   | 'neon-rain-dark'
   | 'studio-foam-dark'
   | 'light-sheet-music'
-  | 'light-raga-dawn';
+  | 'light-raga-dawn'
+  | 'stage-curtain-dark'
+  | 'moonlit-sea-dark'
+  | 'jaali-dark'
+  | 'ink-mountains-dark'
+  | 'rosewood-dark'
+  | 'brushed-metal-dark'
+  | 'color-fields-dark'
+  | 'halftone-fade-dark'
+  | 'light-jaali'
+  | 'light-spruce'
+  | 'light-watercolor'
+  | 'light-halftone';
 
 export interface BackgroundLayer extends BaseLayer {
   type: 'background';

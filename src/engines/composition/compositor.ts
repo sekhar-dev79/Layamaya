@@ -23,6 +23,7 @@ import { findActiveLyricIndex } from '@/engines/timeline/lyricsEngine';
 import { applyPostEffects, disposeEffectsScratch } from '@/effects/effectsPipeline';
 import { hexWithAlpha, isLightColor, sampleGradientColor } from '@/utils/color';
 import { computeFitRect } from '@/utils/dimensions';
+import { renderCraftedBackground } from '@/engines/composition/craftedBackgrounds';
 import { renderMusicBackground } from '@/engines/composition/musicBackgrounds';
 import { formatTime } from '@/utils/format';
 import { createSeededRandom } from '@/utils/random';
@@ -316,9 +317,10 @@ export class CompositionEngine {
     if (filters) ctx.filter = filters;
 
     if (
-      renderMusicBackground(layer.style, { ctx, w, h, palette: project.palette, analysis, time })
+      renderMusicBackground(layer.style, { ctx, w, h, palette: project.palette, analysis, time }) ||
+      renderCraftedBackground(layer.style, { ctx, w, h, palette: project.palette, analysis, time })
     ) {
-      // Drawn by the music background set
+      // Drawn by one of the background sets
     } else if (layer.style === 'solid') {
       ctx.fillStyle = layer.solidColor;
       ctx.fillRect(0, 0, w, h);

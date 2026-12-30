@@ -4,6 +4,12 @@ import { createEmptyAnalysisFrame } from '@/engines/analysis/audioMetrics';
 import { fillDemoSignalFrame } from '@/engines/analysis/demoSignal';
 import { audioEngine } from '@/engines/audio/audioEngine';
 import { playbackEngine } from '@/engines/playback/playbackEngine';
+import { enqueuePreview } from '@/components/visualizer/previewQueue';
+
+/** Where a still preview stops, and how long the style runs unseen before that */
+const STILL_AT = 4.35;
+const RUN_UP = 2.4;
+const STEP = 0.06;
 
 interface Props {
   plugin: VisualizationPlugin;
@@ -15,9 +21,8 @@ interface Props {
 }
 
 /**
- * Lazy, viewport-aware mini preview canvas.
- * Pauses completely outside the viewport via IntersectionObserver.
- * Uses real audio FFT when playing; otherwise renders a clearly labeled synthetic demo signal.
+ * A small picture of one style. It is drawn only while on screen, and moves when `animate` is on:
+ * with your own song if that is playing, otherwise with a built-in demo beat.
  */
 export function VisualizerMiniPreview({
   plugin,
@@ -55,20 +60,11 @@ export function VisualizerMiniPreview({
     renderer.init(width, height, 42);
     const demoFrame = createEmptyAnalysisFrame(1.4);
     let rafId = 0;
-    let lastTime = performance.now();
 
-    const drawFrame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.008, (now - lastTime) / 1000));
-      lastTime = now;
-      const playing = playbackEngine.isPlayingNow();
-      const timeSec = playing ? playbackEngine.getExactTime() : now / 1000;
-      const analysis = playing
-        ? audioEngine.getCurrentFrame()
-        : fillDemoSignalFrame(demoFrame, animate ? timeSec : 1.35, 7);
-
+    const draw = (timeSec: number, dt: number) => {
+      const analysis = animate && playbackEngine.isPlayingNow() ? audioEngine.getCurrentFrame() : fillDemoSignalFrame(demoFrame, timeSec, 7);
       ctx.fillStyle = palette.background || '#06070b';
       ctx.fillRect(0, 0, width, height);
-
       renderer.render({
         ctx,
         width,
@@ -80,27 +76,41 @@ export function VisualizerMiniPreview({
         gradientAngle: 135,
         gradientSpeed: 0.25,
         config: plugin.defaultConfig,
-        time: animate ? timeSec : 1.35,
+        time: timeSec,
         dt,
         seed: 42,
         qualityScale: 0.6,
         reducedMotion: false,
         isExport: false,
       });
-
-      if (animate) {
-        rafId = requestAnimationFrame(drawFrame);
-      }
+    };
+    // Styles that grow, settle or fly need a short run-up before they look like themselves
+    const settle = () => {
+      if (!plugin.is3D) for (let t = STILL_AT - RUN_UP; t < STILL_AT; t += STEP) draw(t, STEP);
+      draw(STILL_AT, STEP);
     };
 
-    drawFrame(lastTime);
-    // For 3D lazy-loaded renderers, schedule one extra render once chunk finishes
     let retryTimer = 0;
-    if (plugin.is3D && !animate) {
-      retryTimer = window.setTimeout(() => drawFrame(performance.now()), 450);
+    let cancel = () => {};
+    if (animate) {
+      settle();
+      const started = performance.now();
+      let lastTime = started;
+      const loop = (now: number) => {
+        const dt = Math.min(0.05, Math.max(0.008, (now - lastTime) / 1000));
+        lastTime = now;
+        draw(playbackEngine.isPlayingNow() ? playbackEngine.getExactTime() : STILL_AT + (now - started) / 1000, dt);
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
+    } else {
+      cancel = enqueuePreview(settle);
+      // 3D styles load their engine first, so they are drawn once more when it is there
+      if (plugin.is3D) retryTimer = window.setTimeout(settle, 700);
     }
 
     return () => {
+      cancel();
       cancelAnimationFrame(rafId);
       clearTimeout(retryTimer);
       renderer.dispose();

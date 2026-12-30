@@ -1,79 +1,55 @@
+import { useNavigate } from 'react-router-dom';
 import { Trash2, Film } from 'lucide-react';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { formatBytes, formatDate, formatTime } from '@/utils/format';
-import { Badge, Button } from '@/components/common/ui';
+import { ConfirmButton, EmptyState, Page } from '@/components/common/Page';
+import { Button, IconButton } from '@/components/common/ui';
 
 export function ExportHistoryPage() {
+  const navigate = useNavigate();
   const history = useProjectStore((s) => s.exportHistory);
   const deleteExportHistory = useProjectStore((s) => s.deleteExportHistory);
   const clearExportHistory = useProjectStore((s) => s.clearExportHistory);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-6xl space-y-5 p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-bold">Export History</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Log of verified local video and snapshot exports generated on this device.
-            </p>
-          </div>
-          {history.length > 0 && (
-            <Button variant="danger" onClick={() => void clearExportHistory()}>
-              <Trash2 className="h-3.5 w-3.5" /> Clear History
-            </Button>
-          )}
-        </div>
-
-        {history.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[var(--border-strong)] p-12 text-center">
-            <Film className="mx-auto h-8 w-8 text-[var(--text-muted)]" />
-            <p className="mt-2 text-xs text-[var(--text-secondary)]">
-              No exports yet. Open the Studio and click Export to render your first video.
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase text-[var(--text-muted)]">
-                <tr>
-                  <th className="px-4 py-2.5">File</th>
-                  <th className="px-4 py-2.5">Format</th>
-                  <th className="px-4 py-2.5">Resolution</th>
-                  <th className="px-4 py-2.5">Mode</th>
-                  <th className="px-4 py-2.5">Size</th>
-                  <th className="px-4 py-2.5">Date</th>
-                  <th className="px-4 py-2.5 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {history.map((e) => (
-                  <tr key={e.id}>
-                    <td className="px-4 py-2.5 font-medium">{e.filename}</td>
-                    <td className="px-4 py-2.5 uppercase font-mono text-[11px]">{e.container}</td>
-                    <td className="px-4 py-2.5 font-mono text-[11px]">
-                      {e.width}×{e.height} {e.fps > 0 ? `@ ${e.fps}fps` : ''}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Badge>{e.modeUsed}</Badge>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[11px]">
-                      {formatBytes(e.sizeBytes)}
-                      {e.durationSec > 0 && ` · ${formatTime(e.durationSec)}`}
-                    </td>
-                    <td className="px-4 py-2.5 text-[var(--text-muted)]">{formatDate(e.createdAt)}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <Button variant="ghost" size="xs" onClick={() => void deleteExportHistory(e.id)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
+    <Page
+      title="Exports"
+      intro="What you have exported in this browser. The files themselves are where your browser saves downloads."
+      actions={
+        history.length > 0 && (
+          <ConfirmButton variant="outline" size="lg" confirmLabel="Clear the list" onConfirm={() => void clearExportHistory()}>
+            <Trash2 className="h-4 w-4" /> Clear list
+          </ConfirmButton>
+        )
+      }
+    >
+      {history.length === 0 ? (
+        <EmptyState
+          icon={<Film />}
+          title="Nothing exported yet"
+          action={<Button variant="primary" size="lg" onClick={() => navigate('/studio')}>Open the studio</Button>}
+        >
+          Make a video in the studio and choose Export. It is then listed here.
+        </EmptyState>
+      ) : (
+        <ul className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          {history.map((e) => (
+            <li key={e.id} className="flex items-center gap-4 px-4 py-3">
+              <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-elevated)] text-[11px] font-semibold text-[var(--text-secondary)] uppercase">{e.container}</span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-medium">{e.filename}</div>
+                <div className="mt-0.5 text-[13px] text-[var(--text-secondary)] tabular-nums">
+                  {[`${e.width}×${e.height}`, e.fps > 0 && `${e.fps} fps`, e.durationSec > 0 && formatTime(e.durationSec), formatBytes(e.sizeBytes)].filter(Boolean).join(', ')}
+                </div>
+              </div>
+              <time className="hidden shrink-0 text-[13px] text-[var(--text-muted)] sm:block" dateTime={new Date(e.createdAt).toISOString()}>{formatDate(e.createdAt)}</time>
+              <IconButton label="Remove from this list" size="md" onClick={() => void deleteExportHistory(e.id)}>
+                <Trash2 className="h-4 w-4" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Page>
   );
 }

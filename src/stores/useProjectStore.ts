@@ -152,6 +152,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   newProject: (trackId, trackTitle) => {
+    if (get().dirty) void get().saveCurrentProject().catch(() => {});
     const p = createDefaultProject(trackId, trackTitle);
     set({
       project: p,
@@ -159,14 +160,20 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       undoStack: [],
       redoStack: [],
     });
-    void db.projects.put(p).then(async () => {
-      await setLastActiveProjectId(p.id);
-      const savedProjects = await db.projects.orderBy('updatedAt').reverse().toArray();
-      set({ savedProjects, dirty: false, lastSavedAt: Date.now() });
-    });
+    void db.projects
+      .put(p)
+      .then(async () => {
+        await setLastActiveProjectId(p.id);
+        const savedProjects = await db.projects.orderBy('updatedAt').reverse().toArray();
+        set((s) => (s.project === p ? { savedProjects, dirty: false, lastSavedAt: Date.now() } : { savedProjects }));
+      })
+      // It stays marked as unsaved, so the autosave tries again and reports it
+      .catch(() => {});
   },
 
   openProjectById: async (id) => {
+    // Edits made since the last autosave would be lost with the switch
+    if (get().dirty) await get().saveCurrentProject().catch(() => {});
     const found = await db.projects.get(id);
     if (!found) return;
     await setLastActiveProjectId(found.id);
@@ -181,15 +188,18 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   saveCurrentProject: async () => {
     const now = Date.now();
+    const saving = get().project;
     const updated: Project = {
-      ...get().project,
+      ...saving,
       schemaVersion: APP_CONFIG.schemaVersion,
       updatedAt: now,
     };
     await db.projects.put(updated);
-    await setLastActiveProjectId(updated.id);
+    if (get().project.id === updated.id) await setLastActiveProjectId(updated.id);
     const savedProjects = await db.projects.orderBy('updatedAt').reverse().toArray();
-    set({ project: updated, savedProjects, dirty: false, lastSavedAt: now });
+    // The project may have been edited or switched while it was being written: never put the older one back
+    if (get().project === saving) set({ project: updated, savedProjects, dirty: false, lastSavedAt: now });
+    else set({ savedProjects, lastSavedAt: now });
   },
 
   renameProject: (name) => {

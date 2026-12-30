@@ -29,6 +29,8 @@ function createTestWavBuffer(durationSec = 2, sampleRate = 44100): Buffer {
 
 test('full studio workflow: home, upload, rename, visualize, save, reload, real export, gallery, and mobile layout', async ({ page }) => {
   test.setTimeout(90_000);
+  // A missing button should fail at once, not after the whole test's time is up
+  page.setDefaultTimeout(10_000);
   const consoleErrors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') consoleErrors.push(msg.text());
@@ -39,12 +41,12 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
 
   // 1. Open Home page & verify clean visual render
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Layamaya' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/01-home.png' });
 
   // 2. Enter Studio workspace
-  await page.getByRole('button', { name: /Open Studio/i }).click();
+  await page.getByRole('button', { name: 'Open Studio', exact: true }).click();
   await expect(page.locator('canvas').first()).toBeVisible();
   await expect(page.getByText('1080×1920')).toBeVisible();
   await page.waitForTimeout(500);
@@ -85,20 +87,22 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
 
   // 7. Export Dialog: test PNG snapshot AND real WebM video export (VP8 + Opus via WebCodecs)
   await page.getByRole('button', { name: /Export/i }).first().click();
-  await expect(page.getByText('Export Composition')).toBeVisible();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading', { name: 'Export' })).toBeVisible();
 
-  await page.getByLabel('Container / Format').selectOption('png');
-  await page.getByRole('button', { name: /Start Export/i }).click();
-  await expect(page.getByText(/Valid output verified/i)).toBeVisible({ timeout: 15_000 });
+  await dialog.getByRole('button', { name: /^Picture/ }).click();
+  await dialog.getByRole('button', { name: 'Save picture' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Your picture is ready' })).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole('button', { name: /Export Again/i }).click();
-  await page.getByLabel('Container / Format').selectOption('webm');
-  await page.getByLabel('Resolution').selectOption('480x854');
-  await page.getByLabel('Video Codec').selectOption('vp8');
-  await page.getByLabel('Audio Codec').selectOption('opus');
-  await page.getByLabel('Frame Rate (FPS)').selectOption('24');
-  await page.getByRole('button', { name: /Start Export/i }).click();
-  await expect(page.getByText(/Valid output verified/i)).toBeVisible({ timeout: 45_000 });
+  await dialog.getByRole('button', { name: 'Export another' }).click();
+  await dialog.getByRole('button', { name: /^WebM/ }).click();
+  await dialog.getByRole('button', { name: /^480p/ }).click();
+  await dialog.getByText('More options').click();
+  await dialog.getByLabel('Video format').selectOption('vp8');
+  await dialog.getByLabel('Sound', { exact: true }).selectOption('opus');
+  await dialog.getByLabel('Frames per second').selectOption('24');
+  await dialog.getByRole('button', { name: 'Export video' }).click();
+  await expect(dialog.getByRole('heading', { name: 'Your video is ready' })).toBeVisible({ timeout: 45_000 });
   const exportVideo = page.locator('video');
   await expect(exportVideo).toBeVisible({ timeout: 5_000 });
   await page.waitForFunction(() => {
@@ -107,16 +111,23 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
   }, { timeout: 10_000 });
   await page.screenshot({ path: 'test-results/04-export-verified.png' });
 
-  // 8. Navigate to Gallery page and confirm all 136 distinct visualizers are shown
-  await page.getByRole('button', { name: /Return to Editor/i }).click();
-  await page.getByRole('link', { name: 'Gallery' }).first().click();
-  await expect(page.getByText(/136 distinct real-time algorithms/i)).toBeVisible();
+  // 8. Every style is in the gallery, and one click uses it
+  await dialog.getByRole('button', { name: 'Back to the studio' }).click();
+  await page.getByRole('link', { name: 'Styles' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Visualizer styles' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Use this style/ })).toHaveCount(150);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/05-gallery.png' });
 
+  // 8b. Quick search finds a tool and opens it
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Search the app' }).fill('trim');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/tool=trim/);
+
   // 9. Navigate to Settings & check browser capability matrix
-  await page.getByLabel('Settings').click();
-  await expect(page.getByText('Detected Browser Capabilities')).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).first().click();
+  await expect(page.getByText('What this browser can do')).toBeVisible();
 
   // 10. Verify responsive mobile viewport (390x844): zero horizontal overflow + aspect ratio switcher works!
   await page.setViewportSize({ width: 390, height: 844 });
@@ -130,7 +141,7 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
   expect(overflowX).toBeLessThanOrEqual(1);
   // Open mobile Canvas bottom sheet to confirm visual aspect ratio grid
   await page.getByRole('navigation', { name: 'Mobile studio navigation' }).getByRole('button', { name: 'Canvas' }).click();
-  await expect(page.getByText('Export / Canvas Resolution')).toBeVisible();
+  await expect(page.getByText('Size of the picture')).toBeVisible();
   await page.screenshot({ path: 'test-results/06-studio-mobile.png' });
 
   // Zero unexpected console errors (ignore offline/Google Fonts network notices)

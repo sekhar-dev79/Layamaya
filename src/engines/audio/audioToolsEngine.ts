@@ -3,7 +3,7 @@
  * Runs 100% in the browser using OfflineAudioContext and typed arrays — zero uploads required.
  */
 
-import { limitBuffer } from '@/engines/audio/limiter';
+import { limitBuffer, limitPeaks } from '@/engines/audio/limiter';
 
 export interface WavEncodeOptions {
   bitDepth?: 16 | 24;
@@ -302,17 +302,18 @@ export function mergeAudioBuffers(
       const dst = out[ch];
       for (let i = 0; i < src.length && startPos + i < dst.length; i++) {
         if (i < overlap && overlap > 0) {
-          const t = i / overlap;
-          dst[startPos + i] = clampSample(dst[startPos + i] * (1 - t) + src[i] * t);
+          // Equal-power curve: two different songs keep the same loudness while they cross
+          const t = (i / overlap) * (Math.PI / 2);
+          dst[startPos + i] = dst[startPos + i] * Math.cos(t) + src[i] * Math.sin(t);
         } else {
-          dst[startPos + i] = clampSample(src[i]);
+          dst[startPos + i] = src[i];
         }
       }
     }
     cursor = startPos + buf.length;
   }
 
-  return { channels: out, sampleRate: sr, durationSec: totalFrames / sr };
+  return { channels: limitPeaks(out, sr, -0.2), sampleRate: sr, durationSec: totalFrames / sr };
 }
 
 /** 4. Resample & Downmix (instant offline compression without FFmpeg) */

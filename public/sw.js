@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visualizer-studio-shell-v2';
+const CACHE_NAME = 'visualizer-studio-shell-v3';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -55,7 +55,9 @@ self.addEventListener('fetch', (event) => {
     caches.match(request).then((cached) => {
       const network = fetch(request)
         .then((response) => {
-          if (response.ok && response.type === 'basic') {
+          // The host answers a missing file with the start page, which must never be stored as a script
+          const isPage = (response.headers.get('content-type') || '').includes('text/html');
+          if (response.ok && response.type === 'basic' && !isPage) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
           }

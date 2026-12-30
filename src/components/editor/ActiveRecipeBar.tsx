@@ -59,11 +59,6 @@ export function ActiveRecipeBar({ compact = false }: { compact?: boolean }) {
         compact ? 'px-2 py-1.5' : 'px-2.5 py-2',
       )}
     >
-      {!compact && (
-        <div className="mb-1 flex items-center justify-between text-[9px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-          <span>Active Recipe (Independent Layers)</span>
-        </div>
-      )}
       <div className="grid grid-cols-3 gap-1">
         {items.map((item, idx) => {
           const Icon = item.icon;
@@ -75,13 +70,13 @@ export function ActiveRecipeBar({ compact = false }: { compact?: boolean }) {
               onClick={() => setLeftTab(item.tab)}
               title={`${item.label}: ${item.value} (click to change)`}
               className={cn(
-                'relative flex min-w-0 flex-col rounded-md border px-1.5 py-1 text-left transition-colors cursor-pointer',
+                'relative flex min-w-0 flex-col rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer',
                 active
                   ? 'border-[var(--accent)] bg-[var(--accent)]/12'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/70 hover:border-[var(--border-strong)]',
               )}
             >
-              <span className="flex items-center gap-1 text-[8px] font-semibold uppercase tracking-normal text-[var(--text-muted)]">
+              <span className="flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
                 {item.dot ? (
                   <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.dot }} />
                 ) : compact ? (
@@ -89,7 +84,7 @@ export function ActiveRecipeBar({ compact = false }: { compact?: boolean }) {
                 ) : null}
                 <span>{item.label}</span>
               </span>
-              <span className="mt-0.5 truncate text-[10px] font-medium text-[var(--text-primary)]">
+              <span className="truncate text-xs font-medium text-[var(--text-primary)]">
                 {item.value}
               </span>
               {idx < items.length - 1 && (

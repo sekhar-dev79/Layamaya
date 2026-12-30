@@ -36,6 +36,7 @@ interface EditorState {
   fullscreenPreview: boolean;
   exportDialogOpen: boolean;
   shortcutsDialogOpen: boolean;
+  paletteOpen: boolean;
   projectDialogOpen: boolean;
   currentTimeDisplay: number;
   durationDisplay: number;
@@ -61,11 +62,15 @@ interface EditorState {
   setFullscreenPreview: (open: boolean) => void;
   setExportDialogOpen: (open: boolean) => void;
   setShortcutsDialogOpen: (open: boolean) => void;
+  setPaletteOpen: (open: boolean) => void;
   setProjectDialogOpen: (open: boolean) => void;
   setPlaybackTelemetry: (t: { currentTime?: number; duration?: number; isPlaying?: boolean; estimatedBpm?: number; liveFps?: number }) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
   dismissToast: (id: string) => void;
 }
+
+/** Wide screens have room for longer names in the left panel */
+const LEFT_WIDTH = typeof window !== 'undefined' && window.innerWidth >= 1360 ? 336 : 304;
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   selectedLayerIds: ['layer_viz_main'],
@@ -74,13 +79,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   leftCollapsed: false,
   rightCollapsed: false,
   bottomCollapsed: false,
-  leftWidth: 304,
+  leftWidth: LEFT_WIDTH,
   rightWidth: 296,
   canvasZoom: 'fit',
   previewQuality: 1,
   fullscreenPreview: false,
   exportDialogOpen: false,
   shortcutsDialogOpen: false,
+  paletteOpen: false,
   projectDialogOpen: false,
   currentTimeDisplay: 0,
   durationDisplay: 0,
@@ -116,7 +122,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       leftCollapsed: false,
       rightCollapsed: false,
       bottomCollapsed: false,
-      leftWidth: 304,
+      leftWidth: LEFT_WIDTH,
       rightWidth: 296,
       canvasZoom: 'fit',
     }),
@@ -125,6 +131,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setFullscreenPreview: (open) => set({ fullscreenPreview: open }),
   setExportDialogOpen: (open) => set({ exportDialogOpen: open }),
   setShortcutsDialogOpen: (open) => set({ shortcutsDialogOpen: open }),
+  setPaletteOpen: (open) => set({ paletteOpen: open }),
   setProjectDialogOpen: (open) => set({ projectDialogOpen: open }),
   setPlaybackTelemetry: (t) =>
     set((s) => ({
