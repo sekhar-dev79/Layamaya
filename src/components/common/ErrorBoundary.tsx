@@ -2,16 +2,23 @@ import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { Button } from './ui';
 
+interface Props {
+  children: React.ReactNode;
+  fallbackTitle?: string;
+  /** Clears the error when it changes, for example when another page is opened */
+  resetKey?: string;
+}
+
 interface State {
   hasError: boolean;
   message: string;
 }
 
-export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode; fallbackTitle?: string },
-  State
-> {
-  constructor(props: { children: React.ReactNode; fallbackTitle?: string }) {
+/** A part of the app that was not downloaded: offline, or a newer version was published meanwhile */
+const isMissingPart = (message: string) => /dynamically imported module|module script|Failed to fetch|error loading/i.test(message);
+
+export class ErrorBoundary extends React.Component<Props, State> {
+  constructor(props: Props) {
     super(props);
     this.state = { hasError: false, message: '' };
   }
@@ -24,22 +31,29 @@ export class ErrorBoundary extends React.Component<
     console.error('[Layamaya ErrorBoundary]', error);
   }
 
+  componentDidUpdate(prev: Props): void {
+    if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.setState({ hasError: false, message: '' });
+  }
+
   render() {
     if (!this.state.hasError) return this.props.children;
+    const missing = isMissingPart(this.state.message);
     return (
-      <div className="flex h-full min-h-[180px] flex-col items-center justify-center gap-3 rounded-lg border border-red-500/25 bg-[var(--bg-surface)] p-6 text-center">
-        <AlertTriangle className="h-7 w-7 text-amber-400" />
+      <div role="alert" className="flex h-full min-h-[220px] flex-col items-center justify-center gap-4 p-6 text-center">
+        <AlertTriangle className="h-7 w-7 text-[var(--warning)]" />
         <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            {this.props.fallbackTitle ?? 'Something went wrong in this panel'}
+          <h3 className="text-base font-semibold text-[var(--text-primary)]">
+            {missing ? 'This part could not be loaded' : (this.props.fallbackTitle ?? 'Something went wrong here')}
           </h3>
-          <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">{this.state.message}</p>
+          <p className="mt-1 max-w-md text-sm text-[var(--text-secondary)]">
+            {missing ? 'You may be offline, or a new version of the app is ready. Your projects and songs are safe.' : this.state.message}
+          </p>
         </div>
         <Button
           variant="primary"
-          onClick={() => this.setState({ hasError: false, message: '' })}
+          onClick={() => (missing ? window.location.reload() : this.setState({ hasError: false, message: '' }))}
         >
-          <RotateCcw className="h-3.5 w-3.5" /> Try again
+          <RotateCcw className="h-3.5 w-3.5" /> {missing ? 'Reload the app' : 'Try again'}
         </Button>
       </div>
     );

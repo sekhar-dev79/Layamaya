@@ -1,9 +1,18 @@
 import { computeBeatGrid } from '@/engines/analysis/beatGrid';
 import { analyzeHarmony } from '@/engines/analysis/chords';
 import { renderSpatial, type SpatialParams } from '@/engines/audio/spatialAudio';
-import { spectralVocalProcess } from '@/engines/audio/spectralDsp';
+import { spectralNoiseReduce, spectralVocalProcess } from '@/engines/audio/spectralDsp';
 import { createStemMixerCore, floatToInt16 } from '@/engines/audio/stemMixerCore';
 import { limitPeaks } from '@/engines/audio/limiter';
+import { applyCharacterFx, type CharacterFxParams } from '@/engines/audio/characterFx';
+import { duckMusicUnderVoice, processDynamics, type DuckParams, type DynamicsParams } from '@/engines/audio/dynamics';
+import { measureLoudness, normalizeLoudness } from '@/engines/audio/loudness';
+import { trackPitch, trackToNotes } from '@/engines/audio/pitchTrack';
+import { repairAudio, type RepairParams } from '@/engines/audio/repair';
+import { renderReverb, type ReverbParams } from '@/engines/audio/reverb';
+import { computeSpectrogram } from '@/engines/audio/spectrogram';
+import { generateClickTrack, generateTone, type ClickParams, type ToneParams } from '@/engines/audio/toneGenerator';
+import { changeVoice, tuneVoice, type TuneParams, type VoiceParams } from '@/engines/audio/voiceShift';
 
 /** Heavy audio work that runs in a background worker so the screen never freezes. */
 export const audioJobs = {
@@ -44,6 +53,55 @@ export const audioJobs = {
 
   limit: (channels: Float32Array[], sampleRate: number, ceilingDb: number) =>
     limitPeaks(channels, sampleRate, ceilingDb),
+
+  loudness: (channels: Float32Array[], sampleRate: number) => measureLoudness(channels, sampleRate),
+
+  normalizeLoudness: (channels: Float32Array[], sampleRate: number, targetLufs: number, ceilingDb: number) =>
+    normalizeLoudness(channels, sampleRate, targetLufs, ceilingDb),
+
+  dynamics: (channels: Float32Array[], sampleRate: number, params: DynamicsParams) => {
+    const out = processDynamics(channels, sampleRate, params);
+    return { ...out, channels: limitPeaks(out.channels, sampleRate, -0.3) };
+  },
+
+  duck: (voice: Float32Array[], music: Float32Array[], sampleRate: number, params: DuckParams) => {
+    const out = duckMusicUnderVoice(voice, music, sampleRate, params);
+    return { ...out, channels: limitPeaks(out.channels, sampleRate, -0.5) };
+  },
+
+  repair: (channels: Float32Array[], sampleRate: number, params: RepairParams) => repairAudio(channels, sampleRate, params),
+
+  denoise: (channels: Float32Array[], sampleRate: number, params: Parameters<typeof spectralNoiseReduce>[2]) =>
+    spectralNoiseReduce(channels, sampleRate, params),
+
+  reverb: (channels: Float32Array[], sampleRate: number, params: ReverbParams) =>
+    limitPeaks(renderReverb(channels, sampleRate, params), sampleRate, -0.3),
+
+  voice: (channels: Float32Array[], sampleRate: number, params: VoiceParams) =>
+    limitPeaks(changeVoice(channels, sampleRate, params), sampleRate, -0.3),
+
+  tune: (channels: Float32Array[], sampleRate: number, params: TuneParams) => {
+    const out = tuneVoice(channels, sampleRate, params);
+    return { ...out, channels: limitPeaks(out.channels, sampleRate, -0.3) };
+  },
+
+  melody: (channels: Float32Array[], sampleRate: number, minNoteSec: number) =>
+    trackToNotes(trackPitch(channels, sampleRate, { minHz: 65, maxHz: 1400 }), minNoteSec),
+
+  characterFx: (channels: Float32Array[], sampleRate: number, params: CharacterFxParams) =>
+    applyCharacterFx(channels, sampleRate, params),
+
+  spectrogram: (channels: Float32Array[], sampleRate: number, maxHz: number) =>
+    computeSpectrogram(channels, sampleRate, { maxHz }),
+
+  tone: (params: ToneParams, sampleRate: number) => generateTone(params, sampleRate),
+
+  encode: async (channels: Float32Array[], sampleRate: number, format: 'mp3' | 'ogg', bitrateKbps: number) => {
+    const { encodeCompressed } = await import('@/engines/audio/compressedEncoder');
+    return encodeCompressed(channels, sampleRate, format, bitrateKbps);
+  },
+
+  clickTrack: (params: ClickParams, sampleRate: number) => generateClickTrack(params, sampleRate),
 };
 
 export type AudioJobs = typeof audioJobs;

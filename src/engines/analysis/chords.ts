@@ -25,6 +25,15 @@ export function transposeName(name: string, semitones: number): string {
   return NOTES[i] + name.slice(root.length);
 }
 
+/** The code DJs use to find songs that mix well, e.g. "8B" for C major */
+export function camelot(key: string): string {
+  const [note, mode] = key.split(' ');
+  const pc = NOTES.indexOf(note);
+  if (pc < 0) return '';
+  const minor = mode === 'minor';
+  return `${((((minor ? pc + 3 : pc) * 7 + 7) % 12) + 1)}${minor ? 'A' : 'B'}`;
+}
+
 const correlate = (chroma: number[], profile: number[], root: number) => {
   const mean = chroma.reduce((a, b) => a + b, 0) / 12;
   const pMean = profile.reduce((a, b) => a + b, 0) / 12;

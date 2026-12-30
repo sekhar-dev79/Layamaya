@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { transposeName, type ChordSpan } from '@/engines/analysis/chords';
 import type { SeparationQuality, StemId } from '@/engines/audio/stemSeparation';
-import { convertOrExtractAudioWithFfmpeg } from '@/engines/export/ffmpegAudio';
+import { encodeAudio } from '@/engines/export/audioEncoder';
 import { triggerBlobDownload } from '@/services/sharing/shareService';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useLibraryStore } from '@/stores/useLibraryStore';
@@ -452,15 +452,8 @@ function Mixer() {
       if (!mix) return;
       if (kind === 'wav') triggerBlobDownload(mix.blob, `${mixName}.wav`);
       else if (kind === 'mp3') {
-        const mp3 = await convertOrExtractAudioWithFfmpeg({
-          inputBlob: mix.blob,
-          inputExt: 'wav',
-          outputFormat: 'mp3',
-          bitrateKbps: 320,
-          sampleRate: 44100,
-          channels: 2,
-        });
-        triggerBlobDownload(mp3.blob, `${mixName}.mp3`);
+        const mp3 = await encodeAudio(mix.channels, mix.sampleRate, { format: 'mp3', bitrateKbps: 320, signal: new AbortController().signal });
+        triggerBlobDownload(mp3, `${mixName}.mp3`);
       } else {
         const res = await uploadAudioFiles([new File([mix.blob], `${mixName}.wav`, { type: 'audio/wav' })]);
         const track = res.added[0];

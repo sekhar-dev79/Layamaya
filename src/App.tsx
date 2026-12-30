@@ -1,23 +1,13 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
+import { Loader2 } from 'lucide-react';
 import { TopToolbar } from '@/components/layout/TopToolbar';
 import { KeyboardShortcutsDialog } from '@/components/layout/KeyboardShortcutsDialog';
 import { MiniPlayerBar } from '@/components/audio/MiniPlayerBar';
 import { BottomNav } from '@/components/layout/BottomNav';
 import { ToastContainer } from '@/components/common/ToastContainer';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { HomePage } from '@/pages/HomePage';
-import { StudioPage } from '@/pages/StudioPage';
-import { AudioLibraryPage } from '@/pages/AudioLibraryPage';
-import { AudioToolsPage } from '@/pages/AudioToolsPage';
-import { GalleryPage } from '@/pages/GalleryPage';
-import { TemplatesPage } from '@/pages/TemplatesPage';
-import { ProjectsPage } from '@/pages/ProjectsPage';
-import { PresetsPage } from '@/pages/PresetsPage';
-import { ExportHistoryPage } from '@/pages/ExportHistoryPage';
-import { SettingsPage } from '@/pages/SettingsPage';
-import { HelpPage } from '@/pages/HelpPage';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -30,12 +20,50 @@ import {
   updateMediaSessionMetadata,
 } from '@/engines/playback/playerQueue';
 
+// Every screen is its own file, so the first one opens fast
+const pages = {
+  HomePage: () => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })),
+  StudioPage: () => import('@/pages/StudioPage').then((m) => ({ default: m.StudioPage })),
+  AudioLibraryPage: () => import('@/pages/AudioLibraryPage').then((m) => ({ default: m.AudioLibraryPage })),
+  AudioToolsPage: () => import('@/pages/AudioToolsPage').then((m) => ({ default: m.AudioToolsPage })),
+  GalleryPage: () => import('@/pages/GalleryPage').then((m) => ({ default: m.GalleryPage })),
+  TemplatesPage: () => import('@/pages/TemplatesPage').then((m) => ({ default: m.TemplatesPage })),
+  ProjectsPage: () => import('@/pages/ProjectsPage').then((m) => ({ default: m.ProjectsPage })),
+  PresetsPage: () => import('@/pages/PresetsPage').then((m) => ({ default: m.PresetsPage })),
+  ExportHistoryPage: () => import('@/pages/ExportHistoryPage').then((m) => ({ default: m.ExportHistoryPage })),
+  SettingsPage: () => import('@/pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+  HelpPage: () => import('@/pages/HelpPage').then((m) => ({ default: m.HelpPage })),
+};
+const HomePage = lazy(pages.HomePage);
+const StudioPage = lazy(pages.StudioPage);
+const AudioLibraryPage = lazy(pages.AudioLibraryPage);
+const AudioToolsPage = lazy(pages.AudioToolsPage);
+const GalleryPage = lazy(pages.GalleryPage);
+const TemplatesPage = lazy(pages.TemplatesPage);
+const ProjectsPage = lazy(pages.ProjectsPage);
+const PresetsPage = lazy(pages.PresetsPage);
+const ExportHistoryPage = lazy(pages.ExportHistoryPage);
+const SettingsPage = lazy(pages.SettingsPage);
+const HelpPage = lazy(pages.HelpPage);
+
+/** Fetches the other screens once the app is idle: they open at once and also work offline. */
+function usePagePreload() {
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void Object.values(pages).reduce<Promise<unknown>>((before, load) => before.then(load).catch(() => {}), Promise.resolve());
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
+}
+
 function AppShell() {
   const location = useLocation();
   const isStudio = location.pathname === '/studio' || location.pathname === '/editor';
   const tool = new URLSearchParams(location.search).get('tool');
-  // The stem mixer has its own transport, so the song player steps aside
-  const isStemMixer = location.pathname === '/tools' && (tool === 'vocal-eq' || tool === 'stem-splitter');
+  // Tools have their own players, so the song player stays only while it is playing
+  const songPlaying = useEditorStore((s) => s.isPlaying);
+  const inTool = location.pathname === '/tools' && tool !== null;
+  usePagePreload();
   const hydrateSettings = useSettingsStore((s) => s.hydrate);
   const hydrateLibrary = useLibraryStore((s) => s.hydrate);
   const hydrateProjects = useProjectStore((s) => s.hydrate);
@@ -114,7 +142,8 @@ function AppShell() {
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
       <TopToolbar />
-      <ErrorBoundary fallbackTitle="Workspace error">
+      <ErrorBoundary fallbackTitle="This screen ran into a problem" resetKey={location.key}>
+        <Suspense fallback={<div className="flex flex-1 items-center justify-center" role="status" aria-label="Loading"><Loader2 className="h-6 w-6 animate-spin text-[var(--accent)]" /></div>}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/studio" element={<StudioPage />} />
@@ -129,8 +158,9 @@ function AppShell() {
           <Route path="/help" element={<HelpPage />} />
           <Route path="*" element={<StudioPage />} />
         </Routes>
+        </Suspense>
       </ErrorBoundary>
-      {!isStudio && !isStemMixer && <MiniPlayerBar />}
+      {!isStudio && (!inTool || songPlaying) && <MiniPlayerBar />}
       {!isStudio && <BottomNav />}
       <KeyboardShortcutsDialog />
       <ToastContainer />
