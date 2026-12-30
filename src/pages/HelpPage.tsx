@@ -1,66 +1,63 @@
-import { ShieldCheck, AudioWaveform, Film, Keyboard, AlertCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronDown } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
+import { AUDIO_TOOL_LIST } from '@/config/audioTools';
+import { Page } from '@/components/common/Page';
+import { Button } from '@/components/common/ui';
+import { useEditorStore } from '@/stores/useEditorStore';
+import { ALL_VISUALIZERS } from '@/visualizers/registry';
+
+const STEPS: Array<[title: string, text: ReactNode]> = [
+  ['Add your song', <>Go to <Link to="/library">Songs</Link> and add a file. If the sound needs work first, one of the {AUDIO_TOOL_LIST.length} <Link to="/tools">audio tools</Link> can clean, cut or level it.</>],
+  ['Pick a look', <>Start from a <Link to="/templates">template</Link>, or choose one of {ALL_VISUALIZERS.length} <Link to="/gallery">styles</Link> and recolor it.</>],
+  ['Make it yours', <>In the <Link to="/studio">studio</Link>, drag things on the picture to move them. Add artwork, a title or lyrics from the left side.</>],
+  ['Export', <>Choose the part of the song on the timeline, then Export. MP4 works everywhere. WhatsApp, Instagram and YouTube all accept it.</>],
+];
+
+const QUESTIONS: Array<[question: string, answer: ReactNode]> = [
+  ['Are my songs uploaded anywhere?', `No. ${APP_CONFIG.name} works inside your browser. Songs, pictures and videos stay on your device.`],
+  ['Where are my projects saved?', <>In this browser, on this device. If you clear the browser's data they are gone, so download important ones as a ZIP file from <Link to="/projects">My projects</Link>. You can open that file on any other device.</>],
+  ['The export fails or MP4 is missing', 'Chrome and Edge give the best results. If your browser cannot write MP4, choose WebM, or the real-time recording. For 4K, close other tabs first, or pick a shorter part or 1080p.'],
+  ['The preview stutters', <>Set the preview to 75% or 50% in the studio, or choose a lighter mode in <Link to="/settings">Settings</Link>. The exported video always has full quality.</>],
+  ['My GIF has no sound', 'GIF files cannot hold sound. Export MP4 or WebM when you need the music.'],
+  ['How do I add lyrics that follow the song?', 'In the studio, open Text. Paste the lyrics there and set the start and end of each line, or load an LRC or SRT file that already has the times. Then add a lyrics layer to the picture.'],
+  ['Can I use it without internet?', 'Yes, after you have opened it once. Only a few things need a connection the first time, such as making a GIF.'],
+  ['Which music may I use?', 'Only music, pictures and videos that you made or have permission for. You are responsible for what you share.'],
+];
 
 export function HelpPage() {
+  const setShortcutsOpen = useEditorStore((s) => s.setShortcutsDialogOpen);
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-4xl space-y-6 p-6">
-        <div>
-          <h1 className="font-display text-2xl font-bold">Help & Documentation</h1>
-          <p className="text-xs text-[var(--text-secondary)]">
-            Quick workflow guide, codec troubleshooting, keyboard shortcuts, and privacy details for {APP_CONFIG.name}.
-          </p>
-        </div>
-
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <AudioWaveform className="h-4 w-4 text-[var(--accent)]" /> Getting Started
-          </div>
-          <ol className="list-decimal space-y-1.5 pl-5">
-            <li>Open the <strong>Studio</strong> and upload an audio file from the left Audio tab (or press Play on the included synthetic demo loop).</li>
-            <li>Browse <strong>70 distinct visualization styles</strong> across Bars, Radial, Waveform, Grid, Particles, 3D WebGL, and Special Players.</li>
-            <li>Customize colors, gradients, themes, backgrounds, album artwork, multilingual text (English, Telugu, Hindi, Tamil, Kannada, Malayalam), and synced LRC/SRT lyrics.</li>
-            <li>Drag elements directly on the canvas to position them, or fine-tune exact values and keyframes in the right Inspector.</li>
-            <li>Trim your desired clip range on the bottom waveform timeline using the cyan handles or quick duration presets (10s–90s / Full).</li>
-            <li>Click <strong>Export</strong> to render a real MP4/WebM video (up to 4K where your hardware encoder supports it), GIF (silent), or high-res PNG/JPEG/WebP snapshot.</li>
-          </ol>
-        </section>
-
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Film className="h-4 w-4 text-[var(--accent)]" /> Export & Codec Troubleshooting
-          </div>
-          <ul className="list-disc space-y-1.5 pl-5">
-            <li><strong>Offline WebCodecs vs Real-Time MediaRecorder:</strong> Chromium browsers (Chrome/Edge) support faster-than-real-time deterministic frame-by-frame WebCodecs export. On browsers lacking H.264/AAC encoding, select WebM (VP9 + Opus) or Real-Time Recording fallback.</li>
-            <li><strong>4K Exports:</strong> Hardware encoder limits and device RAM vary. For long 4K renders, Chromium offers direct-to-disk streaming via the File System Access API.</li>
-            <li><strong>GIF & MOV:</strong> Use lazy-loaded FFmpeg.wasm when requested. Note that GIF never contains audio and is best suited for short clips.</li>
-            <li><strong>Beat & BPM:</strong> Values displayed as <code>~BPM</code> are real-time estimates derived from low-frequency onset intervals.</li>
-          </ul>
-        </section>
-
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-            <Keyboard className="h-4 w-4 text-[var(--accent)]" /> Keyboard Shortcuts
-          </div>
-          <p>
-            Press <code>Space</code> to play/pause, <code>Ctrl/Cmd+S</code> to save, <code>Ctrl/Cmd+Z</code> / <code>Ctrl/Cmd+Shift+Z</code> to undo/redo,{' '}
-            <code>Ctrl/Cmd+D</code> to duplicate the selected layer, <code>Ctrl/Cmd+E</code> to open Export, <code>F</code> for fullscreen preview, and Arrow keys to nudge layers or seek.
-          </p>
-        </section>
-
-        <section className="rounded-lg border border-emerald-500/25 bg-emerald-500/5 p-5 space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300">
-            <ShieldCheck className="h-4 w-4" /> Privacy & Media Rights
-          </div>
-          <p>
-            {APP_CONFIG.name} processes audio tracks, images, videos, custom fonts, and rendered exports locally inside your browser. No files are uploaded to external servers.
-          </p>
-          <p className="flex items-start gap-1.5 text-amber-200/90">
-            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>You are responsible for ensuring you hold appropriate rights and permissions for any music, lyrics, artwork, or video footage you import, export, or share publicly.</span>
-          </p>
-        </section>
-      </div>
-    </div>
+    <Page
+      narrow
+      title="Help"
+      intro="From a song to a finished video in four steps, and answers to what people ask most."
+      actions={<Button variant="outline" size="lg" className="max-lg:hidden" onClick={() => setShortcutsOpen(true)}>Keyboard shortcuts</Button>}
+    >
+      <ol className="help-text grid gap-x-10 gap-y-7 border-y border-[var(--border-subtle)] py-8 sm:grid-cols-2">
+        {STEPS.map(([title, text], i) => (
+          <li key={title} className="flex gap-4">
+            <span className="font-display text-2xl leading-7 font-semibold text-[var(--accent)] tabular-nums" aria-hidden="true">{i + 1}</span>
+            <div>
+              <h2 className="text-base leading-7 font-semibold">{title}</h2>
+              <p className="mt-0.5 text-sm leading-relaxed text-[var(--text-secondary)]">{text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <section aria-labelledby="questions" className="help-text">
+        <h2 id="questions" className="font-display mb-2 text-lg font-semibold">Questions</h2>
+        {QUESTIONS.map(([question, answer]) => (
+          <details key={question} className="group border-b border-[var(--border-subtle)]">
+            <summary className="flex min-h-13 cursor-pointer list-none items-center justify-between gap-4 py-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+              {question}
+              <ChevronDown className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180" />
+            </summary>
+            <p className="max-w-prose pb-5 text-sm leading-relaxed text-[var(--text-secondary)]">{answer}</p>
+          </details>
+        ))}
+      </section>
+    </Page>
   );
 }

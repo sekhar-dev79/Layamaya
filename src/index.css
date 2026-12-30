@@ -464,6 +464,19 @@ body {
 
 /* Phone layout: nothing smaller than 12px, and controls big enough for a thumb.
    These rules sit outside Tailwind's layers on purpose so they win over its utilities. */
+/* Nothing in the interface is smaller than people can comfortably read */
+.text-\[8px\],
+.text-\[9px\],
+.text-\[10px\] {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+}
+
+.text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
 @media (max-width: 1023px) {
   .text-\[8px\],
   .text-\[9px\],
@@ -528,4 +541,25 @@ body {
 }
 [data-tone="light"] :is(.text-cyan-300) {
   color: #0e6377;
+}
+
+.settings-block h2 {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.settings-block .text-\[11px\],
+.settings-block .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.settings-block .text-\[10px\] {
+  font-size: 0.75rem;
+}
+
+.help-text a {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }

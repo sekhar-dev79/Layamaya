@@ -1,11 +1,16 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Upload, Search, Heart, Trash2, Copy, Play, Music, Plus, Edit2, FolderOpen, HardDrive, RefreshCw } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import * as Menu from '@radix-ui/react-dropdown-menu';
+import { Check, Clapperboard, Copy, EllipsisVertical, FolderOpen, HardDrive, Heart, Music, Pencil, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useEditorStore } from '@/stores/useEditorStore';
-import { formatBytes, formatDate, formatTime } from '@/utils/format';
+import { formatBytes, formatTime } from '@/utils/format';
+import { ConfirmButton, EmptyState, FilterRow, Page, SearchField, StickyBar } from '@/components/common/Page';
 import { Badge, Button, IconButton, cn } from '@/components/common/ui';
+
+const MENU_ITEM = 'flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-3 outline-none select-none data-[highlighted]:bg-[var(--bg-hover)]';
 
 export function AudioLibraryPage() {
   const navigate = useNavigate();
@@ -18,7 +23,8 @@ export function AudioLibraryPage() {
   const [sortBy, setSortBy] = useState<'order' | 'name' | 'date' | 'duration'>('order');
   const [playlistName, setPlaylistName] = useState('');
   const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const tracks = useLibraryStore((s) => s.tracks);
   const playlists = useLibraryStore((s) => s.playlists);
@@ -45,9 +51,9 @@ export function AudioLibraryPage() {
   const handleUpload = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const res = await uploadAudioFiles(files);
-    if (res.added.length > 0) pushToast({ kind: 'success', title: `Imported ${res.added.length} audio file(s)` });
-    res.warnings.forEach((w) => pushToast({ kind: 'warning', title: 'Notice', description: w }));
-    res.errors.forEach((err) => pushToast({ kind: 'error', title: 'Import failed', description: err }));
+    if (res.added.length > 0) pushToast({ kind: 'success', title: res.added.length === 1 ? 'Song added' : `${res.added.length} songs added` });
+    res.warnings.forEach((w) => pushToast({ kind: 'warning', title: 'Good to know', description: w }));
+    res.errors.forEach((err) => pushToast({ kind: 'error', title: 'This song could not be added', description: err }));
   };
 
   const handleLinkFolder = async () => {
@@ -61,8 +67,8 @@ export function AudioLibraryPage() {
     else if (res.folder) {
       pushToast({
         kind: 'success',
-        title: `Linked "${res.folder.name}"`,
-        description: `Streaming ${res.addedCount.toLocaleString()} songs directly from disk with zero copying.`,
+        title: `Connected ${res.folder.name}`,
+        description: `${res.addedCount.toLocaleString()} songs, played straight from your folder.`,
       });
     }
   };
@@ -74,12 +80,33 @@ export function AudioLibraryPage() {
     else if (res.folder) {
       pushToast({
         kind: 'success',
-        title: `Loaded "${res.folder.name}"`,
-        description: `${res.addedCount.toLocaleString()} songs ready to play directly from disk.`,
+        title: `Opened ${res.folder.name}`,
+        description: `${res.addedCount.toLocaleString()} songs, played straight from your folder.`,
       });
     }
   };
 
+  // Files can be dropped anywhere on the page
+  const uploadRef = useRef(handleUpload);
+  uploadRef.current = handleUpload;
+  useEffect(() => {
+    const over = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      if (!e.dataTransfer?.files.length) return;
+      e.preventDefault();
+      void uploadRef.current(e.dataTransfer.files);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
+
+  const removingTrack = tracks.find((t) => t.id === removing);
   const localCount = tracks.filter((t) => t.isLocalRef).length;
   const activePlaylist = playlists.find((p) => p.id === activePlaylistId);
   const visible = tracks
@@ -105,53 +132,60 @@ export function AudioLibraryPage() {
     });
   const displayed = visible.slice(0, visibleLimit);
 
-  return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-6xl space-y-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">Audio Library</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Link a local music folder to play thousands of songs directly from disk, or upload tracks to save locally.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <input
-              ref={folderRef}
-              type="file"
-              webkitdirectory=""
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                handleFolderFallback(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <input
-              ref={fileRef}
-              type="file"
-              multiple
-              accept="audio/*,.mp3,.wav,.aac,.m4a,.ogg,.flac,.opus,.webm,.aiff"
-              className="hidden"
-              onChange={(e) => {
-                void handleUpload(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <Button variant="primary" size="md" disabled={linkingFolder} onClick={() => void handleLinkFolder()}>
-              <FolderOpen className="h-4 w-4" />
-              {linkingFolder ? 'Scanning Folder...' : linkedFolders.length > 0 ? '+ Add Another Folder' : 'Link Music Folder'}
-            </Button>
-            <Button variant="secondary" size="md" onClick={() => fileRef.current?.click()}>
-              <Upload className="h-4 w-4" /> Upload Audio
-            </Button>
-          </div>
-        </div>
+  const source = activePlaylistId ?? sourceFilter;
+  const sources = [
+    { id: 'all', label: 'All songs', count: tracks.length },
+    ...(localCount > 0
+      ? [
+          { id: 'folder', label: 'From my folders', count: localCount },
+          { id: 'uploaded', label: 'Saved in the app', count: tracks.length - localCount },
+        ]
+      : []),
+    ...playlists.map((pl) => ({ id: pl.id, label: pl.name, count: pl.trackIds.length })),
+  ];
 
+  return (
+    <Page
+      title="Songs"
+      intro="Add songs one by one, or connect your music folder and play straight from it. Nothing is uploaded."
+      actions={
+        <>
+          <input
+            ref={folderRef}
+            type="file"
+            webkitdirectory=""
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              handleFolderFallback(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            accept="audio/*,.mp3,.wav,.aac,.m4a,.ogg,.flac,.opus,.webm,.aiff"
+            className="hidden"
+            onChange={(e) => {
+              void handleUpload(e.target.files);
+              e.target.value = '';
+            }}
+          />
+          <Button variant="outline" size="lg" disabled={linkingFolder} onClick={() => void handleLinkFolder()}>
+            <FolderOpen className="h-4 w-4" />
+            {linkingFolder ? 'Reading folder…' : linkedFolders.length > 0 ? 'Connect another folder' : 'Connect a folder'}
+          </Button>
+          <Button variant="primary" size="lg" onClick={() => fileRef.current?.click()}>
+            <Upload className="h-4 w-4" /> Add songs
+          </Button>
+        </>
+      }
+    >
         {needsFolderReconnect && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/12 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent)]/12 px-4 py-3 text-sm">
             <span className="text-[var(--text-primary)]">
-              Saved music folder handle(s) found from your last visit. Reconnect with one click to browse and play directly from disk.
+              Your music folder from last time is ready. Your browser asks once more before the app may read it.
             </span>
             <Button
               size="xs"
@@ -161,14 +195,14 @@ export function AudioLibraryPage() {
                   if (res.reconnected > 0) {
                     pushToast({
                       kind: 'success',
-                      title: `Reconnected ${res.reconnected} folder(s)`,
+                      title: 'Your music folder is connected again',
                       description: `${res.trackCount.toLocaleString()} songs ready to play.`,
                     });
                   }
                 });
               }}
             >
-              <RefreshCw className="h-3.5 w-3.5" /> Reconnect Folders
+              <RefreshCw className="h-3.5 w-3.5" /> Connect again
             </Button>
           </div>
         )}
@@ -196,250 +230,217 @@ export function AudioLibraryPage() {
           </div>
         )}
 
-        {/* Drag and drop zone */}
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOver(false);
-            void handleUpload(e.dataTransfer.files);
-          }}
-          className={cn(
-            'rounded-lg border border-dashed p-6 text-center text-xs transition-colors',
-            dragOver
-              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-primary)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--text-secondary)]',
-          )}
-        >
-          Drag &amp; drop MP3, WAV, AAC, M4A, OGG, FLAC, Opus, or WebM Audio files here — or add multiple local folders above (Music, Downloads, Albums) to build one unified player library. Browsers prevent silent full-system scanning for security.
-        </div>
-
-        {/* Filter & Playlist bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search title, artist, album..."
-              className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-8 text-xs"
-            />
-          </div>
-          <Button variant={filterFav ? 'primary' : 'secondary'} onClick={() => setFilterFav((v) => !v)}>
-            <Heart className="h-3.5 w-3.5" /> Favorites
-          </Button>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-xs"
-          >
-            <option value="order">Manual Order</option>
-            <option value="name">Sort by Name</option>
-            <option value="date">Newest First</option>
-            <option value="duration">Longest Duration</option>
-          </select>
-        </div>
-
-        {/* Playlists row */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setActivePlaylistId(null);
-              setSourceFilter('all');
-            }}
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-              !activePlaylistId && sourceFilter === 'all' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
-            )}
-          >
-            All Tracks ({tracks.length.toLocaleString()})
-          </button>
-          {localCount > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={() => {
-                  setSourceFilter('folder');
-                  setVisibleLimit(100);
-                }}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  sourceFilter === 'folder' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
-                )}
-              >
-                From Folder ({localCount.toLocaleString()})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSourceFilter('uploaded');
-                  setVisibleLimit(100);
-                }}
-                className={cn(
-                  'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  sourceFilter === 'uploaded' ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
-                )}
-              >
-                Saved in App ({(tracks.length - localCount).toLocaleString()})
-              </button>
-            </>
-          )}
-          {playlists.map((pl) => (
-            <div key={pl.id} className="inline-flex items-center rounded-full bg-[var(--bg-elevated)]">
-              <button
-                type="button"
-                onClick={() => setActivePlaylistId(pl.id)}
-                className={cn(
-                  'rounded-l-full px-3 py-1 text-xs font-medium cursor-pointer',
-                  activePlaylistId === pl.id ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)]',
-                )}
-              >
-                {pl.name} ({pl.trackIds.length})
-              </button>
-              <button
-                type="button"
-                aria-label={`Delete playlist ${pl.name}`}
-                onClick={() => void deletePlaylist(pl.id)}
-                className="pr-2.5 pl-1 text-[var(--text-muted)] hover:text-red-400 cursor-pointer"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-          <form
-            className="inline-flex items-center gap-1"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!playlistName.trim()) return;
-              void createPlaylist(playlistName.trim());
-              setPlaylistName('');
-            }}
-          >
-            <input
-              value={playlistName}
-              onChange={(e) => setPlaylistName(e.target.value)}
-              placeholder="New playlist..."
-              className="h-7 w-32 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 text-xs"
-            />
-            <Button type="submit" size="xs">
-              <Plus className="h-3 w-3" /> Add
+        <StickyBar>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField value={search} onChange={setSearch} placeholder="Search by title, artist or album" className="flex-1 basis-60" />
+            <Button variant={filterFav ? 'primary' : 'outline'} aria-pressed={filterFav} className="h-11 px-3.5 text-[13px]" onClick={() => setFilterFav((v) => !v)}>
+              <Heart className="h-4 w-4" /> Favorites
             </Button>
-          </form>
-        </div>
+            <select
+              aria-label="Order of songs"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="h-11 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[13px]"
+            >
+              <option value="order">As added</option>
+              <option value="name">By name</option>
+              <option value="date">Newest first</option>
+              <option value="duration">Longest first</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterRow
+              label="Which songs"
+              choices={sources}
+              value={source}
+              onChange={(id) => {
+                const isSource = id === 'all' || id === 'folder' || id === 'uploaded';
+                setSourceFilter(isSource ? id : 'all');
+                setActivePlaylistId(isSource ? null : id);
+                setVisibleLimit(100);
+              }}
+            />
+            {activePlaylist && (
+              <ConfirmButton
+                variant="ghost"
+                confirmLabel="Delete this playlist"
+                onConfirm={() => {
+                  void deletePlaylist(activePlaylist.id);
+                  setActivePlaylistId(null);
+                }}
+              >
+                Delete playlist
+              </ConfirmButton>
+            )}
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!playlistName.trim()) return;
+                void createPlaylist(playlistName.trim());
+                setPlaylistName('');
+              }}
+            >
+              <input
+                type="text"
+                value={playlistName}
+                onChange={(e) => setPlaylistName(e.target.value)}
+                aria-label="Name for a new playlist"
+                placeholder="New playlist"
+                className="h-9 w-36 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] px-3 text-[13px]"
+              />
+              {playlistName.trim() && <Button type="submit" className="h-9">Add</Button>}
+            </form>
+          </div>
+        </StickyBar>
 
-        {/* Track list */}
-        <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[var(--border-subtle)] text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-              <tr>
-                <th className="px-3 py-2.5">Track</th>
-                <th className="px-3 py-2.5 hidden sm:table-cell">Artist</th>
-                <th className="px-3 py-2.5">Format</th>
-                <th className="px-3 py-2.5">Duration</th>
-                <th className="px-3 py-2.5 hidden md:table-cell">Size</th>
-                <th className="px-3 py-2.5 hidden lg:table-cell">Added</th>
-                <th className="px-3 py-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {displayed.map((t) => (
-                <tr key={t.id} className={cn(t.id === activeTrackId && 'bg-[var(--accent)]/8')}>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2">
-                      <Music className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 font-medium text-[var(--text-primary)]">
-                          <span>{t.metadata.displayTitle}</span>
-                          {t.isDemo && <Badge>Synthetic Demo</Badge>}
-                          {t.isLocalRef && <Badge variant="accent">Disk</Badge>}
-                        </div>
-                        <div className="truncate text-[10px] text-[var(--text-muted)]">
-                          {t.relativePath || t.metadata.originalFilename}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 hidden sm:table-cell text-[var(--text-secondary)]">
-                    {t.metadata.artist || '—'}
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-[11px]">{t.metadata.format}</td>
-                  <td className="px-3 py-2.5 font-mono text-[11px]">
-                    {t.metadata.durationSec > 0 ? formatTime(t.metadata.durationSec) : '—'}
-                  </td>
-                  <td className="px-3 py-2.5 hidden md:table-cell font-mono text-[11px]">
-                    {t.metadata.sizeBytes > 0 ? formatBytes(t.metadata.sizeBytes) : 'Stream'}
-                  </td>
-                  <td className="px-3 py-2.5 hidden lg:table-cell text-[var(--text-muted)]">{formatDate(t.dateAdded)}</td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
-                      <IconButton
-                        label="Open in Studio"
-                        onClick={() => {
-                          void selectTrack(t.id, true);
-                          updateProject((p) => ({ ...p, trackId: t.id }));
-                          navigate('/studio');
+        {displayed.length === 0 ? (
+          <EmptyState icon={<Music />} title="No songs here">
+            {search ? 'Try a shorter word, or look in another list.' : 'Drop audio files anywhere on this page to add them.'}
+          </EmptyState>
+        ) : (
+          <ul className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+            {displayed.map((t) => {
+              const active = t.id === activeTrackId;
+              return (
+                <li key={t.id} className={cn('group flex items-center gap-3 px-2 py-1.5 sm:px-3', active && 'bg-[var(--accent)]/10')}>
+                  <IconButton label={`Play ${t.metadata.displayTitle}`} size="md" className={cn('h-10 w-10 bg-[var(--bg-elevated)]', active && 'text-[var(--accent)]')} onClick={() => void selectTrack(t.id, true)}>
+                    <Play className="h-4 w-4" fill="currentColor" />
+                  </IconButton>
+                  <div className="min-w-0 flex-1 py-1">
+                    {renaming === t.id ? (
+                      <input
+                        autoFocus
+                        type="text"
+                        aria-label="Song title"
+                        defaultValue={t.metadata.displayTitle}
+                        onBlur={(e) => {
+                          const next = e.target.value.trim();
+                          if (next && next !== t.metadata.displayTitle) void updateTrackMetadata(t.id, { name: next, displayTitle: next });
+                          setRenaming(null);
                         }}
-                      >
-                        <Play className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <IconButton
-                        label="Rename track"
-                        onClick={() => {
-                          const next = window.prompt('Rename track display title:', t.metadata.displayTitle);
-                          if (next && next.trim()) {
-                            void updateTrackMetadata(t.id, { name: next.trim(), displayTitle: next.trim() });
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') e.currentTarget.blur();
+                          if (e.key === 'Escape') {
+                            e.currentTarget.value = t.metadata.displayTitle;
+                            e.currentTarget.blur();
                           }
                         }}
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <IconButton label="Favorite" active={t.favorite} onClick={() => void toggleFavoriteTrack(t.id)}>
-                        <Heart className="h-3.5 w-3.5" fill={t.favorite ? 'currentColor' : 'none'} />
-                      </IconButton>
-                      {activePlaylist && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          onClick={() => void toggleTrackInPlaylist(activePlaylist.id, t.id)}
-                        >
-                          {activePlaylist.trackIds.includes(t.id) ? 'Remove' : 'Add'}
-                        </Button>
-                      )}
-                      {!t.isLocalRef && (
-                        <IconButton label="Duplicate entry" onClick={() => void duplicateTrackEntry(t.id)}>
-                          <Copy className="h-3.5 w-3.5" />
-                        </IconButton>
-                      )}
-                      <IconButton label={t.isLocalRef ? 'Remove from list' : 'Delete track'} disabled={Boolean(t.isDemo)} onClick={() => void removeTrack(t.id)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </IconButton>
+                        className="h-9 w-full max-w-sm rounded-md border border-[var(--accent)] bg-[var(--bg-input)] px-2 text-sm"
+                      />
+                    ) : (
+                      <div className="truncate text-sm font-medium">{t.metadata.displayTitle}</div>
+                    )}
+                    <div className="truncate text-[13px] text-[var(--text-secondary)]">
+                      {t.isDemo ? 'Demo song' : t.metadata.artist || t.relativePath || t.metadata.originalFilename}
                     </div>
-                  </td>
-                </tr>
-              ))}
-              {displayed.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="py-10 text-center text-xs text-[var(--text-muted)]">
-                    No matching tracks found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                  <div className="hidden w-20 shrink-0 text-[13px] text-[var(--text-muted)] md:block">{t.metadata.format}</div>
+                  <div className="hidden w-20 shrink-0 text-right text-[13px] text-[var(--text-muted)] tabular-nums lg:block">{t.metadata.sizeBytes > 0 ? formatBytes(t.metadata.sizeBytes) : ''}</div>
+                  <div className="shrink-0 text-right text-[13px] text-[var(--text-secondary)] tabular-nums sm:w-14">{t.metadata.durationSec > 0 ? formatTime(t.metadata.durationSec) : ''}</div>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      className="max-md:hidden"
+                      onClick={() => {
+                        void selectTrack(t.id, true);
+                        updateProject((p) => ({ ...p, trackId: t.id }));
+                        navigate('/studio');
+                      }}
+                    >
+                      Make a video
+                    </Button>
+                    <IconButton label={t.favorite ? 'Remove from favorites' : 'Add to favorites'} active={t.favorite} size="md" className="max-sm:hidden" onClick={() => void toggleFavoriteTrack(t.id)}>
+                      <Heart className="h-4 w-4" fill={t.favorite ? 'currentColor' : 'none'} />
+                    </IconButton>
+                    <Menu.Root>
+                      <Menu.Trigger asChild>
+                        <button type="button" aria-label={`More for ${t.metadata.displayTitle}`} className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]">
+                          <EllipsisVertical className="h-4 w-4" />
+                        </button>
+                      </Menu.Trigger>
+                      <Menu.Portal>
+                        <Menu.Content align="end" sideOffset={4} className="z-50 min-w-56 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-1.5 text-sm shadow-xl">
+                          <Menu.Item
+                            className={MENU_ITEM}
+                            onSelect={() => {
+                              void selectTrack(t.id, true);
+                              updateProject((p) => ({ ...p, trackId: t.id }));
+                              navigate('/studio');
+                            }}
+                          >
+                            <Clapperboard className="h-4 w-4" /> Make a video
+                          </Menu.Item>
+                          <Menu.Item className={MENU_ITEM} onSelect={() => void toggleFavoriteTrack(t.id)}>
+                            <Heart className="h-4 w-4" /> {t.favorite ? 'Remove from favorites' : 'Add to favorites'}
+                          </Menu.Item>
+                          <Menu.Item className={MENU_ITEM} onSelect={() => window.setTimeout(() => setRenaming(t.id), 0)}>
+                            <Pencil className="h-4 w-4" /> Rename
+                          </Menu.Item>
+                          {!t.isLocalRef && (
+                            <Menu.Item className={MENU_ITEM} onSelect={() => void duplicateTrackEntry(t.id)}>
+                              <Copy className="h-4 w-4" /> Make a copy
+                            </Menu.Item>
+                          )}
+                          {playlists.length > 0 && <Menu.Separator className="my-1 h-px bg-[var(--border-subtle)]" />}
+                          {playlists.map((pl) => (
+                            <Menu.CheckboxItem key={pl.id} className={MENU_ITEM} checked={pl.trackIds.includes(t.id)} onCheckedChange={() => void toggleTrackInPlaylist(pl.id, t.id)}>
+                              <span className="flex h-4 w-4 items-center justify-center">{pl.trackIds.includes(t.id) ? <Check className="h-4 w-4 text-[var(--accent)]" /> : <Plus className="h-4 w-4" />}</span>
+                              <span className="truncate">{pl.name}</span>
+                            </Menu.CheckboxItem>
+                          ))}
+                          {!t.isDemo && (
+                            <>
+                              <Menu.Separator className="my-1 h-px bg-[var(--border-subtle)]" />
+                              <Menu.Item className={cn(MENU_ITEM, 'text-[var(--danger)]')} onSelect={() => setRemoving(t.id)}>
+                                <Trash2 className="h-4 w-4" /> {t.isLocalRef ? 'Remove from list' : 'Delete song'}
+                              </Menu.Item>
+                            </>
+                          )}
+                        </Menu.Content>
+                      </Menu.Portal>
+                    </Menu.Root>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
         {visible.length > visibleLimit && (
           <div className="flex justify-center">
             <Button variant="outline" size="sm" onClick={() => setVisibleLimit((n) => n + 150)}>
-              Show more ({(visible.length - visibleLimit).toLocaleString()} remaining)
+              Show more, {(visible.length - visibleLimit).toLocaleString()} left
             </Button>
           </div>
         )}
-      </div>
-    </div>
+      {removingTrack && (
+        <Dialog.Root open onOpenChange={(open) => !open && setRemoving(null)}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="fixed inset-0 z-[70] bg-black/60" />
+            <Dialog.Content className="fixed top-1/2 left-1/2 z-[71] w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-2xl">
+              <Dialog.Title className="text-base font-semibold">{removingTrack.isLocalRef ? 'Remove this song from the list?' : 'Delete this song?'}</Dialog.Title>
+              <Dialog.Description className="mt-1.5 text-sm text-[var(--text-secondary)]">
+                {removingTrack.isLocalRef
+                  ? `“${removingTrack.metadata.displayTitle}” stays in your folder. Only the entry here goes away.`
+                  : `“${removingTrack.metadata.displayTitle}” is removed from this browser. Projects that use it will have no sound.`}
+              </Dialog.Description>
+              <div className="mt-5 flex justify-end gap-2">
+                <Button size="lg" variant="ghost" onClick={() => setRemoving(null)}>Keep it</Button>
+                <Button
+                  size="lg"
+                  variant="danger"
+                  onClick={() => {
+                    void removeTrack(removingTrack.id);
+                    setRemoving(null);
+                  }}
+                >
+                  {removingTrack.isLocalRef ? 'Remove' : 'Delete song'}
+                </Button>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
+    </Page>
   );
 }

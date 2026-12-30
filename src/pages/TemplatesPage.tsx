@@ -1,17 +1,21 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Trash2, Download, Plus } from 'lucide-react';
+import { Download, SearchX, Trash2 } from 'lucide-react';
 import { TemplatePreview } from '@/components/visualizer/CompositionPreview';
-import { BUILTIN_TEMPLATES } from '@/templates/builtinTemplates';
-import { useProjectStore } from '@/stores/useProjectStore';
-import { useEditorStore } from '@/stores/useEditorStore';
+import { ConfirmIconButton, EmptyState, FilterRow, LookCard, Page, PictureTag, SearchField, StickyBar } from '@/components/common/Page';
+import { Button, IconButton } from '@/components/common/ui';
 import { triggerBlobDownload } from '@/services/sharing/shareService';
-import { Badge, Button, cn } from '@/components/common/ui';
+import { useEditorStore } from '@/stores/useEditorStore';
+import { useProjectStore } from '@/stores/useProjectStore';
+import { BUILTIN_TEMPLATES } from '@/templates/builtinTemplates';
 
 export function TemplatesPage() {
   const navigate = useNavigate();
-  const [cat, setCat] = useState('All');
+  const [category, setCategory] = useState('All');
+  const [query, setQuery] = useState('');
   const [newName, setNewName] = useState('');
+  const [keepStyle, setKeepStyle] = useState(false);
+  const [keepTheme, setKeepTheme] = useState(false);
 
   const customTemplates = useProjectStore((s) => s.customTemplates);
   const activeTemplateId = useProjectStore((s) => s.project.templateId);
@@ -19,130 +23,118 @@ export function TemplatesPage() {
   const saveCustomTemplate = useProjectStore((s) => s.saveCustomTemplate);
   const deleteCustomTemplate = useProjectStore((s) => s.deleteCustomTemplate);
   const pushToast = useEditorStore((s) => s.pushToast);
-  const [keepStyle, setKeepStyle] = useState(false);
-  const [keepTheme, setKeepTheme] = useState(false);
 
-  const all = [...customTemplates, ...BUILTIN_TEMPLATES];
-  const categories = ['All', ...Array.from(new Set(all.map((t) => t.category)))];
-  const filtered = cat === 'All' ? all : all.filter((t) => t.category === cat);
+  const all = useMemo(() => [...customTemplates, ...BUILTIN_TEMPLATES], [customTemplates]);
+  const categories = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const t of all) counts.set(t.category, (counts.get(t.category) ?? 0) + 1);
+    return [{ id: 'All', label: 'All', count: all.length }, ...[...counts].map(([id, count]) => ({ id, label: id, count }))];
+  }, [all]);
+  const found = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    return all.filter((t) => {
+      if (category !== 'All' && t.category !== category) return false;
+      const text = `${t.name} ${t.category} ${t.description} ${t.recommendedAspectRatioId}`.toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  }, [all, category, query]);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold">Templates ({all.length})</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Pick any template layout — then freely swap its Visualization Style and Color Theme inside Studio.
-            </p>
+    <Page
+      title="Templates"
+      intro={`${all.length} finished looks for Reels, Shorts, posts and YouTube. Everything in them can be changed later.`}
+      actions={
+        <form
+          className="flex w-full gap-2 sm:w-auto"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newName.trim()) return;
+            void saveCustomTemplate(newName.trim(), 'My templates', 'Saved from your own project.');
+            setNewName('');
+            pushToast({ kind: 'success', title: 'Your project is saved as a template' });
+          }}
+        >
+          <input
+            type="text"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            aria-label="Name for a template made from your project"
+            placeholder="Name your current project"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-sm focus:border-[var(--accent)] focus:outline-none sm:w-56"
+          />
+          <Button type="submit" variant="outline" size="lg" disabled={!newName.trim()}>Save as template</Button>
+        </form>
+      }
+    >
+      <StickyBar>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <SearchField value={query} onChange={setQuery} placeholder="Search templates, like “temple”" />
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--text-secondary)]">
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={keepStyle} onChange={(e) => setKeepStyle(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+              Keep my style
+            </label>
+            <label className="flex min-h-6 cursor-pointer items-center gap-2">
+              <input type="checkbox" checked={keepTheme} onChange={(e) => setKeepTheme(e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
+              Keep my colors
+            </label>
           </div>
-          <form
-            className="flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newName.trim()) return;
-              void saveCustomTemplate(newName.trim(), 'Custom', 'User-saved studio composition.');
-              setNewName('');
-              pushToast({ kind: 'success', title: 'Saved current project as template' });
-            }}
-          >
-            <input
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Save current as template..."
-              className="h-8 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-xs"
-            />
-            <Button type="submit" variant="primary">
-              <Plus className="h-3.5 w-3.5" /> Save Template
-            </Button>
-          </form>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
-          <span className="font-medium text-[var(--text-secondary)]">When applying template:</span>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={keepStyle} onChange={(e) => setKeepStyle(e.target.checked)} className="accent-[var(--accent)]" />
-            <span>Keep my current Style</span>
-          </label>
-          <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={keepTheme} onChange={(e) => setKeepTheme(e.target.checked)} className="accent-[var(--accent)]" />
-            <span>Keep my current Color Theme</span>
-          </label>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {categories.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setCat(c)}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-medium cursor-pointer',
-                cat === c ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)]',
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-
+        <FilterRow label="Kind of template" choices={categories} value={category} onChange={setCategory} />
+      </StickyBar>
+      {found.length === 0 ? (
+        <EmptyState
+          icon={<SearchX />}
+          title="No template matches that"
+          action={<Button variant="secondary" size="md" onClick={() => { setQuery(''); setCategory('All'); }}>Show all templates</Button>}
+        >
+          Try a shorter word, or look in another group.
+        </EmptyState>
+      ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.map((tpl) => (
-            <div key={tpl.id} className="flex flex-col overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-              <div className="relative">
-                <TemplatePreview template={tpl} />
-                <div className="absolute top-2 right-2 flex gap-1">
-                  {activeTemplateId === tpl.id && <Badge variant="accent">Active</Badge>}
-                  <Badge>{tpl.recommendedAspectRatioId}</Badge>
-                  {tpl.isCustom && <Badge variant="accent">Custom</Badge>}
-                </div>
-              </div>
-              <div className="flex flex-1 flex-col justify-between gap-3 p-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">{tpl.name}</h2>
-                  <div className="text-[10px] text-[var(--text-muted)]">{tpl.category}</div>
-                  <p className="mt-1 text-[11px] text-[var(--text-secondary)]">{tpl.description}</p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    variant="primary"
-                    size="xs"
-                    className="flex-1"
-                    onClick={() => {
-                      applyTemplate(tpl, { keepStyle, keepTheme });
-                      pushToast({
-                        kind: 'success',
-                        title: `Applied "${tpl.name}"`,
-                        description: keepStyle || keepTheme ? 'Kept your selected style/theme.' : 'Undo available (Ctrl+Z).',
-                      });
-                      navigate('/studio');
-                    }}
-                  >
-                    Apply Template
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    onClick={() =>
-                      triggerBlobDownload(
-                        new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' }),
-                        `${tpl.name}.template.json`,
-                      )
-                    }
-                  >
-                    <Download className="h-3 w-3" />
-                  </Button>
-                  {tpl.isCustom && (
-                    <Button variant="danger" size="xs" onClick={() => void deleteCustomTemplate(tpl.id)}>
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
+          {found.map((tpl) => (
+            <LookCard
+              key={tpl.id}
+              title={tpl.name}
+              note={tpl.description}
+              useLabel="Use this template"
+              active={activeTemplateId === tpl.id}
+              tags={
+                <>
+                  {activeTemplateId === tpl.id && <PictureTag>In use</PictureTag>}
+                  <PictureTag>{tpl.recommendedAspectRatioId}</PictureTag>
+                </>
+              }
+              preview={() => <TemplatePreview template={tpl} />}
+              onUse={() => {
+                applyTemplate(tpl, { keepStyle, keepTheme });
+                pushToast({
+                  kind: 'success',
+                  title: `Now using ${tpl.name}`,
+                  description: keepStyle && keepTheme ? 'Your style and colors stayed.' : keepStyle ? 'Your style stayed.' : keepTheme ? 'Your colors stayed.' : 'Press Ctrl+Z to go back.',
+                });
+                navigate('/studio');
+              }}
+              actions={
+                tpl.isCustom && (
+                  <>
+                    <IconButton
+                      label="Save as a file"
+                      size="md"
+                      onClick={() => triggerBlobDownload(new Blob([JSON.stringify(tpl, null, 2)], { type: 'application/json' }), `${tpl.name}.template.json`)}
+                    >
+                      <Download className="h-4 w-4" />
+                    </IconButton>
+                    <ConfirmIconButton label="Delete this template" confirmLabel="Delete it" onConfirm={() => void deleteCustomTemplate(tpl.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </ConfirmIconButton>
+                  </>
+                )
+              }
+            />
           ))}
         </div>
-      </div>
-    </div>
+      )}
+    </Page>
   );
 }

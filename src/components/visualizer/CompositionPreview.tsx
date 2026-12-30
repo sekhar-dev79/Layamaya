@@ -4,33 +4,9 @@ import { CompositionEngine } from '@/engines/composition/compositor';
 import { createDefaultProject, makeBackgroundLayer } from '@/templates/builtinTemplates';
 import { createEmptyAnalysisFrame } from '@/engines/analysis/audioMetrics';
 import { fillDemoSignalFrame } from '@/engines/analysis/demoSignal';
+import { enqueuePreview } from '@/components/visualizer/previewQueue';
 
 const base = createDefaultProject();
-const queue: Array<() => void> = [];
-let busy = false;
-
-/** Draws one preview per frame so opening a long list never makes scrolling stutter. */
-function enqueue(job: () => void): () => void {
-  queue.push(job);
-  if (!busy) {
-    busy = true;
-    const next = () => {
-      const run = queue.shift();
-      if (!run) {
-        busy = false;
-        return;
-      }
-      run();
-      requestAnimationFrame(next);
-    };
-    requestAnimationFrame(next);
-  }
-  return () => {
-    const at = queue.indexOf(job);
-    if (at >= 0) queue.splice(at, 1);
-  };
-}
-
 /** A real rendered thumbnail of a composition, using the same engine as the studio and export. */
 function CompositionPreview({ project, width, height, warmUp }: { project: Project; width: number; height: number; warmUp: number }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
@@ -50,7 +26,7 @@ function CompositionPreview({ project, width, height, warmUp }: { project: Proje
 
   useEffect(() => {
     if (!seen) return;
-    return enqueue(() => {
+    return enqueuePreview(() => {
       const ctx = ref.current?.getContext('2d');
       if (!ctx) return;
       const engine = new CompositionEngine();
@@ -91,6 +67,18 @@ export function TemplatePreview({ template }: { template: ProjectTemplate }) {
   return (
     <div className="aspect-[4/3] w-full overflow-hidden" style={{ background: template.palette.background }}>
       <CompositionPreview project={project} width={Math.round(height * ratio)} height={height} warmUp={14} />
+    </div>
+  );
+}
+
+/** The first look of a saved project. Its pictures and videos are not loaded, only what can be drawn. */
+export function ProjectPreview({ project }: { project: Project }) {
+  const ratio = project.canvas.width > 0 && project.canvas.height > 0 ? project.canvas.width / project.canvas.height : 1;
+  const height = ratio >= 1 ? Math.round(300 / ratio) : 300;
+  const still = useMemo<Project>(() => ({ ...project, effects: { ...project.effects, motionTrails: 0 } }), [project]);
+  return (
+    <div className="aspect-[16/9] w-full overflow-hidden" style={{ background: project.palette.background }}>
+      <CompositionPreview project={still} width={Math.max(64, Math.round(height * ratio))} height={Math.max(64, height)} warmUp={14} />
     </div>
   );
 }

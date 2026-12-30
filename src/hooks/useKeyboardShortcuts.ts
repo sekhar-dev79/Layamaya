@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { playbackEngine } from '@/engines/playback/playbackEngine';
 import { useEditorStore } from '@/stores/useEditorStore';
+import { saveProject } from '@/hooks/useAutosave';
 import { useProjectStore } from '@/stores/useProjectStore';
 
 export function useKeyboardShortcuts() {
@@ -18,9 +19,7 @@ export function useKeyboardShortcuts() {
 
       if (mod && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        void useProjectStore.getState().saveCurrentProject().then(() => {
-          useEditorStore.getState().pushToast({ kind: 'success', title: 'Project saved locally' });
-        });
+        void saveProject(true);
         return;
       }
 
@@ -30,7 +29,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      if (isTyping) return;
+      if (isTyping || document.querySelector('[role="dialog"][data-state="open"]')) return;
 
       if (e.code === 'Space') {
         e.preventDefault();

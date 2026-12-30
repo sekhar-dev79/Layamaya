@@ -80,7 +80,7 @@ function MobileCanvasControls() {
       </div>
 
       <div>
-        <h3 className="mb-2 text-xs font-semibold text-[var(--text-primary)]">Export / Canvas Resolution</h3>
+        <h3 className="mb-2 text-xs font-semibold text-[var(--text-primary)]">Size of the picture</h3>
         <div className="grid grid-cols-2 gap-1.5">
           {activePreset.resolutions.map((r) => {
             const active = project.canvas.width === r.width && project.canvas.height === r.height;
@@ -110,14 +110,14 @@ function MobileCanvasControls() {
           size="sm"
           onClick={() => updateProject((p) => ({ ...p, canvas: { ...p.canvas, showGrid: !p.canvas.showGrid } }))}
         >
-          <Grid3x3 className="h-3.5 w-3.5" /> Grid Overlay
+          <Grid3x3 className="h-3.5 w-3.5" /> Show grid
         </Button>
         <Button
           variant={project.canvas.showSafeArea ? 'primary' : 'secondary'}
           size="sm"
           onClick={() => updateProject((p) => ({ ...p, canvas: { ...p.canvas, showSafeArea: !p.canvas.showSafeArea } }))}
         >
-          <Shield className="h-3.5 w-3.5" /> Safe Area
+          <Shield className="h-3.5 w-3.5" /> Show safe area
         </Button>
       </div>
     </div>
@@ -129,7 +129,7 @@ const SHEET_QUICK_TOOLS: Array<{ id: LeftSidebarTab | 'inspector'; label: string
   { id: 'templates', label: 'Templates' },
   { id: 'styles', label: 'Styles' },
   { id: 'presets', label: 'Themes' },
-  { id: 'background', label: 'BG' },
+  { id: 'background', label: 'Backdrop' },
   { id: 'images', label: 'Images' },
   { id: 'text', label: 'Text' },
   { id: 'elements', label: 'Shapes' },

@@ -3,6 +3,7 @@ import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
 import * as RadixTooltip from '@radix-ui/react-tooltip';
 import { Loader2 } from 'lucide-react';
 import { TopToolbar } from '@/components/layout/TopToolbar';
+import { CommandPalette } from '@/components/layout/CommandPalette';
 import { KeyboardShortcutsDialog } from '@/components/layout/KeyboardShortcutsDialog';
 import { MiniPlayerBar } from '@/components/audio/MiniPlayerBar';
 import { BottomNav } from '@/components/layout/BottomNav';
@@ -12,6 +13,7 @@ import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { useEditorStore } from '@/stores/useEditorStore';
+import { useAutosave } from '@/hooks/useAutosave';
 import { audioEngine } from '@/engines/audio/audioEngine';
 import { playbackEngine } from '@/engines/playback/playbackEngine';
 import {
@@ -71,8 +73,6 @@ function AppShell() {
   const tracks = useLibraryStore((s) => s.tracks);
   const autosaveSec = useSettingsStore((s) => s.settings.autosaveIntervalSec);
   const fftSize = useSettingsStore((s) => s.settings.fftSize);
-  const dirty = useProjectStore((s) => s.dirty);
-  const saveCurrentProject = useProjectStore((s) => s.saveCurrentProject);
   const setPlaybackTelemetry = useEditorStore((s) => s.setPlaybackTelemetry);
 
   // Initial local-first hydration
@@ -130,14 +130,7 @@ function AppShell() {
     });
   }, [setPlaybackTelemetry]);
 
-  // Periodic autosave to IndexedDB
-  useEffect(() => {
-    if (!dirty || autosaveSec <= 0) return;
-    const timer = window.setTimeout(() => {
-      void saveCurrentProject();
-    }, autosaveSec * 1000);
-    return () => window.clearTimeout(timer);
-  }, [dirty, autosaveSec, saveCurrentProject]);
+  useAutosave(autosaveSec);
 
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)]">
@@ -162,6 +155,7 @@ function AppShell() {
       </ErrorBoundary>
       {!isStudio && (!inTool || songPlaying) && <MiniPlayerBar />}
       {!isStudio && <BottomNav />}
+      <CommandPalette />
       <KeyboardShortcutsDialog />
       <ToastContainer />
     </div>

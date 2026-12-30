@@ -23,11 +23,11 @@ export function ToastContainer() {
                   : Info;
           const color =
             t.kind === 'success'
-              ? 'text-emerald-400'
+              ? 'text-[var(--success)]'
               : t.kind === 'error'
-                ? 'text-red-400'
+                ? 'text-[var(--danger)]'
                 : t.kind === 'warning'
-                  ? 'text-amber-400'
+                  ? 'text-[var(--warning)]'
                   : 'text-[var(--accent-secondary)]';
           return (
             <motion.div
@@ -36,13 +36,13 @@ export function ToastContainer() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
               transition={{ duration: 0.18 }}
-              className="pointer-events-auto flex items-start gap-2.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 p-3 shadow-xl backdrop-blur"
+              className="pointer-events-auto flex items-start gap-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3.5 shadow-xl"
             >
               <Icon className={`mt-0.5 h-4 w-4 shrink-0 ${color}`} />
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-[var(--text-primary)]">{t.title}</div>
+                <div className="text-sm font-semibold text-[var(--text-primary)]">{t.title}</div>
                 {t.description && (
-                  <div className="mt-0.5 text-[11px] leading-snug text-[var(--text-secondary)]">
+                  <div className="mt-0.5 text-[13px] leading-snug [overflow-wrap:anywhere] text-[var(--text-secondary)]">
                     {t.description}
                   </div>
                 )}

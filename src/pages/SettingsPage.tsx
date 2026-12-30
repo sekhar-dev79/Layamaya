@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { HardDrive, RotateCcw, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
+import { RotateCcw, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
 import type { FftSize, PerformanceMode } from '@/types';
 import { ThemePicker } from '@/components/common/ThemePicker';
@@ -13,7 +13,8 @@ import {
   type StorageUsageBreakdown,
 } from '@/services/storage/db';
 import { formatBytes } from '@/utils/format';
-import { Badge, Button, SectionTitle, SelectRow, SliderRow, SwitchRow } from '@/components/common/ui';
+import { ConfirmButton, Page } from '@/components/common/Page';
+import { Badge, Button, SelectRow, SliderRow, SwitchRow } from '@/components/common/ui';
 
 export function SettingsPage() {
   const settings = useSettingsStore((s) => s.settings);
@@ -29,33 +30,29 @@ export function SettingsPage() {
   }, []);
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[var(--bg-app)]">
-      <div className="mx-auto max-w-4xl space-y-6 p-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="font-display text-2xl font-bold">Settings</h1>
-            <p className="text-xs text-[var(--text-secondary)]">
-              Configure interface theme, audio analysis quality, performance, accessibility, and local storage.
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => { resetSettings(); pushToast({ kind: 'info', title: 'Settings restored to defaults' }); }}>
-            <RotateCcw className="h-3.5 w-3.5" /> Reset Defaults
-          </Button>
-        </div>
-
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <SectionTitle>General</SectionTitle>
+    <Page
+      narrow
+      title="Settings"
+      intro="Changes are saved right away, in this browser."
+      actions={
+        <ConfirmButton variant="outline" size="lg" confirmLabel="Yes, reset them all" onConfirm={() => { resetSettings(); pushToast({ kind: 'info', title: 'All settings are back to normal' }); }}>
+          <RotateCcw className="h-4 w-4" /> Reset all
+        </ConfirmButton>
+      }
+    >
+        <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2>Look and start</h2>
           <ThemePicker value={settings.appTheme} onChange={(appTheme) => updateSettings({ appTheme })} />
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectRow<24 | 25 | 30 | 50 | 60>
-              label="Default Export FPS"
+              label="Frames per second for new exports"
               value={settings.defaultExportFps}
               options={APP_CONFIG.fpsOptions.map((f) => ({ label: `${f} FPS`, value: f }))}
               onChange={(defaultExportFps) => updateSettings({ defaultExportFps })}
             />
           </div>
           <label className="block space-y-1">
-            <span className="text-[11px] text-[var(--text-secondary)]">Default Export Filename Pattern</span>
+            <span className="text-[11px] text-[var(--text-secondary)]">Name of exported files</span>
             <input
               value={settings.defaultFilenamePattern}
               onChange={(e) => updateSettings({ defaultFilenamePattern: e.target.value })}
@@ -63,27 +60,27 @@ export function SettingsPage() {
             />
           </label>
           <SwitchRow
-            label="Restore Previous Session"
-            description="Automatically reopen your last edited project on startup."
+            label="Open my last project"
+            description="Start with the project you worked on last."
             checked={settings.restorePreviousSession}
             onChange={(restorePreviousSession) => updateSettings({ restorePreviousSession })}
           />
         </section>
 
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <SectionTitle>Audio Analysis</SectionTitle>
+        <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2>Sound</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <SelectRow<FftSize>
-              label="FFT Size (Frequency Resolution)"
+              label="Detail of the sound analysis"
               value={settings.fftSize}
-              options={APP_CONFIG.fftSizes.map((s) => ({ label: `${s} bins`, value: s }))}
+              options={APP_CONFIG.fftSizes.map((s) => ({ label: s === 2048 ? `${s} (normal)` : `${s}`, value: s }))}
               onChange={(fftSize) => {
                 updateSettings({ fftSize });
                 audioEngine.setFftSize(fftSize);
               }}
             />
             <SliderRow
-              label="Default Volume"
+              label="Volume at start"
               value={settings.defaultVolume}
               min={0}
               max={1}
@@ -93,103 +90,102 @@ export function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <SectionTitle>Performance</SectionTitle>
+        <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2>Speed</h2>
           <div className="grid gap-3 sm:grid-cols-3">
             <SelectRow<PerformanceMode>
-              label="Performance Mode"
+              label="Quality while editing"
               value={settings.performanceMode}
               options={[
                 { label: 'Automatic', value: 'auto' },
-                { label: 'Low (Battery Saver)', value: 'low' },
+                { label: 'Low, saves battery', value: 'low' },
                 { label: 'Balanced', value: 'balanced' },
-                { label: 'High Quality', value: 'high' },
-                { label: 'Maximum Quality', value: 'max' },
+                { label: 'High', value: 'high' },
+                { label: 'Highest', value: 'max' },
               ]}
               onChange={(performanceMode) => updateSettings({ performanceMode })}
             />
             <SelectRow<30 | 60>
-              label="Preview FPS Limit"
+              label="Smoothness of the preview"
               value={settings.previewFpsLimit}
               options={[
-                { label: '60 FPS', value: 60 },
-                { label: '30 FPS', value: 30 },
+                { label: '60 per second', value: 60 },
+                { label: '30 per second, saves battery', value: 30 },
               ]}
               onChange={(previewFpsLimit) => updateSettings({ previewFpsLimit })}
             />
             <SelectRow<0.5 | 0.75 | 1>
-              label="Preview Resolution Scale"
+              label="Sharpness of the preview"
               value={settings.previewResolutionScale}
               options={[
-                { label: 'Full (100%)', value: 1 },
-                { label: 'Balanced (75%)', value: 0.75 },
-                { label: 'Fast (50%)', value: 0.5 },
+                { label: 'Full', value: 1 },
+                { label: '75%', value: 0.75 },
+                { label: '50%, fastest', value: 0.5 },
               ]}
               onChange={(previewResolutionScale) => updateSettings({ previewResolutionScale })}
             />
           </div>
         </section>
 
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-2">
-          <SectionTitle>Accessibility</SectionTitle>
-          <SwitchRow label="Reduced Motion" description="Slows spinning animations and limits rapid motion." checked={settings.reducedMotion} onChange={(reducedMotion) => updateSettings({ reducedMotion })} />
-          <SwitchRow label="Disable Flashing / Glitch Effects" description="Recommended safeguard against photosensitive visuals." checked={settings.disableFlashingEffects} onChange={(disableFlashingEffects) => updateSettings({ disableFlashingEffects })} />
-          <SwitchRow label="High Contrast Borders" checked={settings.highContrast} onChange={(highContrast) => updateSettings({ highContrast })} />
-          <SwitchRow label="Larger Interface Text" checked={settings.largeText} onChange={(largeText) => updateSettings({ largeText })} />
+        <section className="settings-block space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2>Accessibility</h2>
+          <SwitchRow label="Less motion" description="Slows spinning and fast movement." checked={settings.reducedMotion} onChange={(reducedMotion) => updateSettings({ reducedMotion })} />
+          <SwitchRow label="No flashing effects" description="Recommended if flashing light is a problem for you." checked={settings.disableFlashingEffects} onChange={(disableFlashingEffects) => updateSettings({ disableFlashingEffects })} />
+          <SwitchRow label="Stronger outlines" checked={settings.highContrast} onChange={(highContrast) => updateSettings({ highContrast })} />
+          <SwitchRow label="Bigger text" checked={settings.largeText} onChange={(largeText) => updateSettings({ largeText })} />
         </section>
 
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <SectionTitle
-            action={
+        <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2>Saved in this browser</h2>
+            {storage && !storage.persisted && (
               <Button
-                size="xs"
                 variant="outline"
                 onClick={async () => {
                   const ok = await requestPersistentStorage();
                   pushToast({
                     kind: ok ? 'success' : 'warning',
-                    title: ok ? 'Persistent storage granted' : 'Browser declined persistent storage',
+                    title: ok ? 'The browser will keep your data' : 'The browser did not allow this',
+                    description: ok ? undefined : 'Download important projects as a ZIP file from My projects.',
                   });
                   setStorage(await getStorageBreakdown());
                 }}
               >
-                <ShieldCheck className="h-3 w-3" /> Request Persistent Storage
+                <ShieldCheck className="h-3.5 w-3.5" /> Protect my data
               </Button>
-            }
-          >
-            Local Storage (IndexedDB)
-          </SectionTitle>
+            )}
+          </div>
           {storage ? (
             <div className="grid gap-3 sm:grid-cols-3 text-xs">
-              <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div className="flex items-center gap-1.5 text-[var(--text-muted)]"><HardDrive className="h-3.5 w-3.5" /> Used / Quota</div>
-                <div className="mt-1 font-mono text-sm font-semibold">{formatBytes(storage.usageBytes)}</div>
-                <div className="text-[10px] text-[var(--text-muted)]">Quota: {storage.quotaBytes ? formatBytes(storage.quotaBytes) : 'Unknown'}</div>
+              <div className="rounded-lg bg-[var(--bg-elevated)] p-3.5">
+                <div className="text-[var(--text-muted)]">Space used</div>
+                <div className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(storage.usageBytes)}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">of {storage.quotaBytes ? formatBytes(storage.quotaBytes) : 'Unknown'}</div>
               </div>
-              <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div className="text-[var(--text-muted)]">Audio Library</div>
-                <div className="mt-1 font-mono text-sm font-semibold">{formatBytes(storage.audioBytes)}</div>
-                <div className="text-[10px] text-[var(--text-muted)]">{storage.trackCount} track(s)</div>
+              <div className="rounded-lg bg-[var(--bg-elevated)] p-3.5">
+                <div className="text-[var(--text-muted)]">Songs</div>
+                <div className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(storage.audioBytes)}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">{storage.trackCount} {storage.trackCount === 1 ? 'song' : 'songs'}</div>
               </div>
-              <div className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3">
-                <div className="text-[var(--text-muted)]">Projects & Assets</div>
-                <div className="mt-1 font-mono text-sm font-semibold">{formatBytes(storage.assetBytes)}</div>
+              <div className="rounded-lg bg-[var(--bg-elevated)] p-3.5">
+                <div className="text-[var(--text-muted)]">Projects and pictures</div>
+                <div className="mt-1 text-lg font-semibold tabular-nums">{formatBytes(storage.assetBytes)}</div>
                 <div className="text-[10px] text-[var(--text-muted)]">
-                  {storage.projectCount} project(s) · {storage.persisted ? 'Persistent' : 'Best-effort'}
+                  {storage.projectCount} {storage.projectCount === 1 ? 'project' : 'projects'}{storage.persisted ? ', protected' : ''}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="text-xs text-[var(--text-muted)]">Inspecting local storage...</div>
+            <div className="text-xs text-[var(--text-muted)]">Looking at the space used…</div>
           )}
           <p className="text-[10px] text-[var(--text-muted)]">
-            Browser storage can be cleared by you or browser eviction policies. Use portable .vstudio.zip backups on the Projects page for important work.
+            Clearing your browser's data deletes everything here. Download important projects as a ZIP file from My projects.
           </p>
         </section>
 
-        <section className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <SectionTitle>Detected Browser Capabilities</SectionTitle>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 text-xs">
+        <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+          <h2>What this browser can do</h2>
+          <div className="grid grid-cols-1 gap-x-8 text-xs sm:grid-cols-2">
             {[
               ['Web Audio API', caps.webAudio],
               ['OfflineAudioContext', caps.offlineAudioContext],
@@ -207,9 +203,9 @@ export function SettingsPage() {
               ['Cross-Origin Isolated', caps.crossOriginIsolated],
               ['EyeDropper', caps.eyeDropper],
             ].map(([label, ok]) => (
-              <div key={String(label)} className="flex items-center justify-between rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2.5 py-1.5">
+              <div key={String(label)} className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] py-2">
                 <span className="truncate text-[11px]">{String(label)}</span>
-                {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />}
+                {ok ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" /> : <XCircle className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />}
               </div>
             ))}
           </div>
@@ -221,7 +217,6 @@ export function SettingsPage() {
             </div>
           )}
         </section>
-      </div>
-    </div>
+    </Page>
   );
 }

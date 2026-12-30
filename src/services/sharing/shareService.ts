@@ -60,40 +60,10 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
 }
 
 export const SOCIAL_SHARE_GUIDES = [
-  {
-    id: 'whatsapp',
-    name: 'WhatsApp Status',
-    aspect: '9:16 (1080×1920)',
-    steps: 'Download the MP4, open WhatsApp -> Updates -> My Status -> select the saved video and post.',
-  },
-  {
-    id: 'instagram-reels',
-    name: 'Instagram Reels & Stories',
-    aspect: '9:16 (1080×1920)',
-    steps: 'Save the MP4 to your device, open Instagram -> + -> Reel or Story -> choose the video.',
-  },
-  {
-    id: 'instagram-post',
-    name: 'Instagram Post',
-    aspect: '4:5 (1080×1350) or 1:1 (1080×1080)',
-    steps: 'Download the video and upload via Instagram -> + -> Post.',
-  },
-  {
-    id: 'youtube-shorts',
-    name: 'YouTube Shorts',
-    aspect: '9:16 (1080×1920)',
-    steps: 'Download the MP4 and upload via YouTube app -> + -> Upload a video / Short.',
-  },
-  {
-    id: 'youtube',
-    name: 'YouTube Video',
-    aspect: '16:9 (1920×1080 or 3840×2160)',
-    steps: 'Upload the exported MP4 via YouTube Studio.',
-  },
-  {
-    id: 'facebook',
-    name: 'Facebook & Telegram',
-    aspect: '16:9, 1:1, or 9:16',
-    steps: 'Download the file and attach it directly from your gallery or file picker.',
-  },
+  { id: 'whatsapp', name: 'WhatsApp status', aspect: '9:16', steps: 'Download the MP4. In WhatsApp, open Updates, then your status, and choose the video.' },
+  { id: 'instagram-reels', name: 'Instagram Reels and Stories', aspect: '9:16', steps: 'Download the MP4 to your phone. In Instagram, tap plus, then Reel or Story.' },
+  { id: 'instagram-post', name: 'Instagram post', aspect: '4:5 or 1:1', steps: 'Download the video. In Instagram, tap plus, then Post.' },
+  { id: 'youtube-shorts', name: 'YouTube Shorts', aspect: '9:16', steps: 'Download the MP4. In the YouTube app, tap plus, then upload it as a Short.' },
+  { id: 'youtube', name: 'YouTube video', aspect: '16:9', steps: 'Upload the MP4 in YouTube Studio. 4K gives the sharpest picture there.' },
+  { id: 'facebook', name: 'Facebook and Telegram', aspect: 'any shape', steps: 'Download the file and attach it from your gallery.' },
 ] as const;

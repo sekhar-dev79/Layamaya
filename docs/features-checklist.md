@@ -14,6 +14,8 @@ Updated after automated verification (`tsc --noEmit`, `eslint .`, `vitest run`, 
 - [x] Phase 9: Optimization & PWA (responsive mobile bottom nav & slide-up sheets verified at `390×844` with zero horizontal overflow, viewport-paused gallery previews, export RAF contention pause, fast downsampled bloom, manifest, SVG icons, offline service worker shell)
 - [x] Phase 10: Verification & Release (`tsc --noEmit` 0 errors, `eslint .` 0 errors/0 warnings, 20/20 Vitest unit tests passed, `vite build` 0 warnings, Playwright E2E verified in real Chrome incl. audio upload, live FFT playback, persistence reload, PNG snapshot export, **real WebM VP8+Opus offline WebCodecs video export**, 70-style gallery, settings capability matrix, and mobile viewport)
 
+- [x] Phase 11: 35 audio tools in one workspace, 14 new styles (150), 12 new backgrounds (58), 10 new color themes (72), 14 new templates (70), 4 new combos (12), 4 new app themes (16), quick search (`Ctrl/Cmd+K`), rebuilt export dialog and pages, still pictures of the paused moment, safer project saving
+
 ## Environment Notes
 - Hardware-dependent 4K 60 FPS encoding, H.264/AAC proprietary OS encoder availability, and FFmpeg.wasm CDN core loading vary by browser/device and are dynamically probed at runtime rather than assumed.
 - Note on `npm`: `package.json` includes `mp4-muxer` and `webm-muxer` (stable WebCodecs muxers, though upstream notes Mediabunny as a future successor).

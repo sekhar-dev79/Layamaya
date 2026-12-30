@@ -28,7 +28,7 @@ export const APP_THEMES: AppThemeInfo[] = [
   { id: 'acoustic', label: 'Acoustic', hint: 'Spruce and rosewood', tone: 'light', colors: ['#fbf6ee', '#fffdfa', '#c2410c', '#7c5a1e'] },
   { id: 'morning-flute', label: 'Morning Flute', hint: 'Peacock and pearl', tone: 'light', colors: ['#f0f9f8', '#ffffff', '#0f766e', '#db2777'] },
   { id: 'gramophone', label: 'Gramophone', hint: 'Soft grey and wine red', tone: 'light', colors: ['#f4f4f5', '#ffffff', '#9b1c3f', '#0f6f86'] },
-  { id: 'conservatory', label: 'Conservatory', hint: 'Glasshouse green and white', tone: 'light', colors: ['#f3f7f2', '#ffffff', '#17633f', '#b4581a'] },
+  { id: 'conservatory', label: 'Conservatory', hint: 'Glasshouse green', tone: 'light', colors: ['#f3f7f2', '#ffffff', '#17633f', '#b4581a'] },
 ];
 
 const LEGACY: Record<string, ResolvedAppTheme> = {

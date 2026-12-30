@@ -71,12 +71,11 @@ export function MiniPlayerBar() {
             <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
               {activeTrack.metadata.displayTitle}
             </div>
-            <div className="flex items-center gap-1.5 truncate text-[10px] text-[var(--text-muted)]">
-              <span>{activeTrack.metadata.artist || activeTrack.metadata.album || 'Local track'}</span>
-              <span>·</span>
-              <span className="font-mono tabular-nums">
+            <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+              <span className="shrink-0 tabular-nums">
                 {formatTime(pb.currentTime)} / {formatTime(duration)}
               </span>
+              <span className="truncate">{activeTrack.metadata.artist || activeTrack.metadata.album}</span>
             </div>
           </div>
         </div>
@@ -134,7 +133,7 @@ export function MiniPlayerBar() {
             <SlidersHorizontal className="h-3.5 w-3.5" />
           </IconButton>
           <Button size="xs" variant="outline" onClick={() => navigate('/studio')}>
-            <Sparkles className="h-3 w-3 text-[var(--accent)]" /> Visualize
+            <Sparkles className="h-3 w-3 text-[var(--accent)]" /> Open studio
           </Button>
         </div>
       </div>

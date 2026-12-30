@@ -39,12 +39,15 @@ Every visualizer implements the `VisualizationPlugin` contract defined in [src/t
 6. For 3D plugins (`is3D: true`), export via dynamic `import()` so `three` is code-split and never downloaded until a 3D visualizer or template is opened.
 7. Run unit tests to verify the plugin registers cleanly, has unique ID, valid defaults, and renders finite output for silence, sine wave, bass impulse, and white noise frames.
 
-## Implemented Categories (70 Distinct Algorithms)
+## Styles in the App (150)
 
-- **Category A — Bar & Spectrum (12)**: Classic Vertical, Horizontal, Rounded, Mirrored, Center-Out, Dual-Channel Stereo, Floating Equalizer, Segmented LED, Gradient Spectrum, Neon Spectrum, Perspective 3D Bars, City Skyline Spectrum.
-- **Category B — Circular & Radial (12)**: Circular Frequency Spectrum, Radial Outward Bars, Radial Inward Bars, Double Circular Spectrum, Rotating Audio Ring, Pulsating Concentric Rings, Circular Dot Spectrum, Orbital Frequency Particles, Audio-Reactive Mandala, Circular Waveform, Spiral Spectrum, Audio-Reactive Halo.
-- **Category C — Waveform (10)**: Classic Waveform, Mirrored Waveform, Smooth Sine Waveform, Neon Waveform, Multi-Layer Waveform, Ribbon Waveform, Stereo Waveform, Oscilloscope, Lissajous Stereo Pattern, Frequency Mountain Landscape.
-- **Category D — Grid & Geometric (10)**: Audio-Reactive Square Grid, LED Dot Matrix, Hexagonal Grid, Triangle Matrix, Geometric Tunnel, Audio-Reactive Wireframe, Frequency Heatmap, Scrolling Spectrogram, Pixel Spectrum, Reactive Mosaic.
-- **Category E — Particle & Abstract (10)**: Particle Explosion, Audio-Reactive Starfield, Floating Particle Cloud, Galaxy Spiral, Energy Vortex, Firefly Particles, Reactive Smoke Particles, Flowing Energy Ribbons, Abstract Fluid Waves, Audio-Reactive Lightning.
-- **Category F — Advanced 3D / Three.js (8, lazy-loaded)**: 3D Reactive Sphere, 3D Frequency Terrain, 3D Equalizer Landscape, 3D Particle Galaxy, 3D Audio Tunnel, 3D Reactive Torus, 3D Wireframe Globe, 3D Geometric Sculpture.
-- **Category G — Special Music Visualizers (8)**: Vinyl Record, Cassette Tape, Album Cover Pulse, Minimal Music Player, Cinematic BGM, Retro Music Player, Devotional Mandala, Lo-fi Music.
+`src/visualizers/registry.ts` is the list. It holds 19 bar styles, 23 radial, 25 waveform, 16 grid, 24 particle, 16 Three.js and 27 special styles. The first 14 are drawn in `src/visualizers/crafted.ts`, a good place to look for how a style with memory (sand, ink, birds) stays the same in every export.
+
+Previews run a style for a moment before they show it (`VisualizerMiniPreview.tsx`), because styles that grow or settle look empty on their first frame. They are drawn one per animation frame through `previewQueue.ts`.
+
+## Backgrounds, Themes and Templates
+
+- **Backgrounds (58)**: listed once in `src/config/backgrounds.ts`. The drawn ones live in `src/engines/composition/`. Ids that start with `light-` are light, so texts and glows adapt to them.
+- **Color themes (72)**: `src/themes/visualizationThemes.ts`.
+- **Templates (70)** and **layered combos (12)**: `src/templates/`.
+- **App themes (16)**: `src/config/appThemes.ts` and the matching variables in `src/index.css`. A test compares the two and checks the contrast.

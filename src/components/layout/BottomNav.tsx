@@ -27,9 +27,9 @@ const TABS = [
 const MORE = [
   { to: '/projects', label: 'My projects', icon: FolderOpen },
   { to: '/templates', label: 'Templates', icon: LayoutTemplate },
-  { to: '/gallery', label: 'Visualizer gallery', icon: Sparkles },
-  { to: '/exports', label: 'Exported videos', icon: Film },
-  { to: '/presets', label: 'Saved presets', icon: Star },
+  { to: '/gallery', label: 'Visualizer styles', icon: Sparkles },
+  { to: '/exports', label: 'Exports', icon: Film },
+  { to: '/presets', label: 'Colors and presets', icon: Star },
   { to: '/settings', label: 'Settings and themes', icon: Settings },
   { to: '/help', label: 'Help', icon: LifeBuoy },
 ];

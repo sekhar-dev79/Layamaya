@@ -38,6 +38,7 @@ import {
   Repeat,
   Repeat1,
   GripVertical,
+  Check,
 } from 'lucide-react';
 import { endCanvasDrag, startCanvasDrag } from '@/utils/canvasDnd';
 import { MULTILINGUAL_FONT_OPTIONS } from '@/config/app';
@@ -56,6 +57,7 @@ import { BackgroundPreview, TemplatePreview } from '@/components/visualizer/Comp
 import { SequencePanel } from '@/components/editor/SequencePanel';
 import { DEFAULT_SEQUENCE } from '@/engines/composition/vizSequence';
 import { Button, IconButton, SectionTitle, SliderRow, SwitchRow, SelectRow, Badge, cn } from '@/components/common/ui';
+import { LAYER_TYPE_LABELS } from '@/config/layerTypes';
 import { AudioFxDialog } from '@/components/audio/AudioFxPopover';
 import { formatTime, formatBytes } from '@/utils/format';
 import { playbackEngine, type PlaybackSnapshot } from '@/engines/playback/playbackEngine';
@@ -71,7 +73,7 @@ const TABS: Array<{ id: LeftSidebarTab; label: string; icon: React.ComponentType
   { id: 'templates', label: 'Templates', icon: LayoutTemplate },
   { id: 'styles', label: 'Styles', icon: Sparkles },
   { id: 'presets', label: 'Themes', icon: Bookmark },
-  { id: 'background', label: 'BG', icon: Palette },
+  { id: 'background', label: 'Backdrop', icon: Palette },
   { id: 'images', label: 'Images', icon: ImageIcon },
   { id: 'text', label: 'Text', icon: Type },
   { id: 'elements', label: 'Shapes', icon: Shapes },
@@ -89,7 +91,7 @@ export function LeftSidebar({ hideRailAndRecipe = false }: { hideRailAndRecipe?:
       {!hideRailAndRecipe && (
         <nav
           aria-label="Studio tools"
-          className="flex w-14 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-app)] py-2"
+          className="flex w-[4.75rem] shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-[var(--border-subtle)] bg-[var(--bg-app)] py-2"
         >
           {TABS.map((t) => {
             const Icon = t.icon;
@@ -100,13 +102,13 @@ export function LeftSidebar({ hideRailAndRecipe = false }: { hideRailAndRecipe?:
                 type="button"
                 onClick={() => setLeftTab(t.id)}
                 className={cn(
-                  'flex w-12 flex-col items-center justify-center gap-0.5 rounded-md py-1.5 text-[9px] font-medium transition-colors cursor-pointer',
+                  'flex w-[4.25rem] flex-col items-center justify-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors cursor-pointer',
                   active
                     ? 'bg-[var(--accent)]/18 text-[var(--accent)]'
                     : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-[18px] w-[18px]" />
                 <span>{t.label}</span>
               </button>
             );
@@ -118,17 +120,17 @@ export function LeftSidebar({ hideRailAndRecipe = false }: { hideRailAndRecipe?:
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {!hideRailAndRecipe && <ActiveRecipeBar />}
         <div className={cn('flex items-center justify-between border-b border-[var(--border-subtle)] px-3 py-2', hideRailAndRecipe && 'hidden')}>
-          <h2 className="text-xs font-semibold tracking-tight text-[var(--text-primary)]">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">
             {TABS.find((t) => t.id === leftTab)?.label}
           </h2>
           {leftTab === 'styles' && (
-            <Badge variant="accent">{ALL_VISUALIZERS.length} styles</Badge>
+            <span className="text-xs text-[var(--text-muted)]">{ALL_VISUALIZERS.length}</span>
           )}
           {leftTab === 'templates' && (
-            <Badge variant="accent">{BUILTIN_TEMPLATES.length}+</Badge>
+            <span className="text-xs text-[var(--text-muted)]">{BUILTIN_TEMPLATES.length}</span>
           )}
           {leftTab === 'presets' && (
-            <Badge variant="accent">{VISUALIZATION_THEMES.length} themes</Badge>
+            <span className="text-xs text-[var(--text-muted)]">{VISUALIZATION_THEMES.length}</span>
           )}
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -407,7 +409,7 @@ function AudioPanel() {
             setSearch(e.target.value);
             setVisibleLimit(80);
           }}
-          placeholder={`Search ${tracks.length} tracks, artist, folder...`}
+          placeholder="Search your songs"
           className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1.5 pr-2 pl-8 text-xs focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
@@ -525,7 +527,7 @@ function AudioPanel() {
         )}
       </div>
       <p className="text-[10px] leading-relaxed text-[var(--text-muted)]">
-        Add multiple folders (e.g., Music, Downloads) to build one local player library with zero copying. Browsers block silent full-drive scanning for privacy.
+        Connect a folder to play its songs without copying them. You can connect more than one.
       </p>
     </div>
   );
@@ -603,7 +605,7 @@ function StylesPanel() {
     });
     addLayer(layer);
     selectLayer(layer.id);
-    pushToast({ kind: 'success', title: `Layered "${found.name}" on canvas`, description: 'Use Auto-Arrange or drag to position.' });
+    pushToast({ kind: 'success', title: `Added ${found.name} on top`, description: 'Drag it where you want it.' });
   };
 
   return (
@@ -615,7 +617,7 @@ function StylesPanel() {
         <div className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-2 space-y-1.5">
           <div className="flex items-center justify-between text-[10px]">
             <span className="font-semibold text-[var(--text-primary)]">
-              On Canvas ({vizLayers.length})
+              {vizLayers.length === 1 ? 'On the picture' : `On the picture (${vizLayers.length})`}
             </span>
             {vizLayers.length >= 2 && (
               <div className="flex gap-1">
@@ -665,7 +667,7 @@ function StylesPanel() {
         className="w-full"
         onClick={() => setShowCombos((v) => !v)}
       >
-        <Layers className="h-3 w-3" /> {showCombos ? 'Hide' : 'Show'} Multi-Visualizer Combos ({MULTI_VIZ_COMBOS.length})
+        <Layers className="h-3 w-3" /> {showCombos ? 'Hide layered combos' : `Layered combos (${MULTI_VIZ_COMBOS.length})`}
       </Button>
 
       {showCombos && (
@@ -678,7 +680,7 @@ function StylesPanel() {
                 const layers = instantiateComboLayers(combo);
                 applyMultiCombo(layers);
                 if (layers[0]) selectLayer(layers[0].id);
-                pushToast({ kind: 'success', title: `Loaded "${combo.name}"`, description: `${layers.length} visualizers layered on canvas.` });
+                pushToast({ kind: 'success', title: `Now using ${combo.name}`, description: `${layers.length} styles on top of each other.` });
               }}
               className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1.5 text-left hover:border-[var(--accent)]/70 cursor-pointer"
             >
@@ -697,7 +699,7 @@ function StylesPanel() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search ${ALL_VISUALIZERS.length} styles...`}
+          placeholder={`Search ${ALL_VISUALIZERS.length} styles`}
           className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1.5 pr-2 pl-8 text-xs focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
@@ -820,32 +822,32 @@ function TemplatesPanel() {
 
   return (
     <div className="space-y-2.5">
-      <div className="rounded-md border border-cyan-500/20 bg-cyan-500/8 px-2 py-1.5 space-y-1.5 text-[10px] text-[var(--text-secondary)]">
-        <div>Choose a layout template. Toggle below to keep your chosen Style or Color Theme:</div>
+      <div className="space-y-2 text-xs text-[var(--text-secondary)]">
+        <div>A template replaces the whole look. Keep what you already like:</div>
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setKeepStyle((v) => !v)}
             className={cn(
-              'rounded-full border px-2 py-0.5 font-medium cursor-pointer transition-colors',
+              'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium cursor-pointer transition-colors',
               keepStyle
                 ? 'border-[var(--accent)] bg-[var(--accent)]/20 text-[var(--accent)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]',
             )}
           >
-            {keepStyle ? '✓ Keep Style' : 'Replace Style'}
+            {keepStyle && <Check className="h-3 w-3" />} Keep my style
           </button>
           <button
             type="button"
             onClick={() => setKeepTheme((v) => !v)}
             className={cn(
-              'rounded-full border px-2 py-0.5 font-medium cursor-pointer transition-colors',
+              'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 font-medium cursor-pointer transition-colors',
               keepTheme
-                ? 'border-[var(--accent-secondary)] bg-[var(--accent-secondary)]/20 text-[var(--accent-secondary)]'
+                ? 'border-[var(--accent)] bg-[var(--accent)]/20 text-[var(--accent)]'
                 : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-muted)]',
             )}
           >
-            {keepTheme ? '✓ Keep Theme' : 'Replace Theme'}
+            {keepTheme && <Check className="h-3 w-3" />} Keep my colors
           </button>
         </div>
       </div>
@@ -855,7 +857,7 @@ function TemplatesPanel() {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={`Search ${all.length} templates...`}
+          placeholder={`Search ${all.length} templates`}
           className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] py-1.5 pr-2 pl-8 text-xs focus:border-[var(--accent)] focus:outline-none"
         />
       </div>
@@ -880,7 +882,7 @@ function TemplatesPanel() {
         <input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Save current as template..."
+          placeholder="Save this look as a template"
           className="min-w-0 flex-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-1 text-xs"
         />
         <Button
@@ -1022,8 +1024,8 @@ function BackgroundPanel() {
       {/* Dark / Light Canvas Polarity Switch */}
       <div className="space-y-1">
         <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)]">
-          <span className="font-medium">Canvas Tone</span>
-          <span className="text-[9px] text-[var(--text-muted)]">Auto-adapts text &amp; glow</span>
+          <span className="font-medium">Tone of the picture</span>
+          <span className="text-[9px] text-[var(--text-muted)]">Texts adapt to it</span>
         </div>
         <div className="grid grid-cols-2 gap-1 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5">
           <button
@@ -1034,7 +1036,7 @@ function BackgroundPanel() {
               !isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
-            Dark Mode BG
+            Dark
           </button>
           <button
             type="button"
@@ -1044,7 +1046,7 @@ function BackgroundPanel() {
               isCurrentlyLight ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]',
             )}
           >
-            Light Mode BG
+            Light
           </button>
         </div>
       </div>
@@ -1312,7 +1314,7 @@ function ImagesPanel() {
 
       {assets.length > 0 && (
         <>
-          <SectionTitle>Uploaded Images</SectionTitle>
+          <SectionTitle>My pictures</SectionTitle>
           <div className="space-y-1">
             {assets.map((a) => (
               <button
@@ -1413,7 +1415,7 @@ function TextAndLyricsPanel() {
         }}
       />
       <Button variant="outline" size="xs" className="w-full" onClick={() => fontRef.current?.click()}>
-        <Upload className="h-3 w-3" /> Upload Custom Font (TTF/OTF/WOFF2)
+        <Upload className="h-3 w-3" /> Add your own font
       </Button>
 
       <SectionTitle action={
@@ -1436,7 +1438,7 @@ function TextAndLyricsPanel() {
           </button>
         </div>
       }>
-        Synchronized Lyrics ({project.lyrics.length})
+        Lyrics{project.lyrics.length > 0 && ` (${project.lyrics.length} lines)`}
       </SectionTitle>
 
       <input
@@ -1458,14 +1460,14 @@ function TextAndLyricsPanel() {
         }}
       />
       <Button size="xs" variant="secondary" className="w-full" onClick={() => lrcRef.current?.click()}>
-        <FileText className="h-3 w-3" /> Import LRC / SRT / TXT
+        <FileText className="h-3 w-3" /> Open an LRC, SRT or text file
       </Button>
 
       <textarea
         value={lyricDraft}
         onChange={(e) => setLyricDraft(e.target.value)}
         rows={3}
-        placeholder="Paste lyrics (multilingual Unicode supported: తెలుగు, हिन्दी, தமிழ்...)"
+        placeholder="Paste the lyrics here, one line per row. Any language works: తెలుగు, हिन्दी, தமிழ்"
         className="w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2 text-xs focus:border-[var(--accent)] focus:outline-none"
       />
       <Button
@@ -1480,7 +1482,7 @@ function TextAndLyricsPanel() {
           pushToast({ kind: 'info', title: `Added ${lines.length} manual lyric lines`, description: 'Adjust timestamps below.' });
         }}
       >
-        Replace Lyrics Lines
+        Use these lyrics
       </Button>
 
       <div className="max-h-48 space-y-1.5 overflow-y-auto">
@@ -1568,7 +1570,7 @@ function ElementsPanel() {
 
   return (
     <div className="space-y-2.5">
-      <SectionTitle>Shapes (Click or Drag)</SectionTitle>
+      <SectionTitle>Shapes</SectionTitle>
       <div className="grid grid-cols-2 gap-1.5">
         {([
           ['ring', 'Pulse Ring', '+ Ring'],
@@ -1593,7 +1595,7 @@ function ElementsPanel() {
         ))}
       </div>
 
-      <SectionTitle>Particle Overlays</SectionTitle>
+      <SectionTitle>Particles</SectionTitle>
       <Button
         size="xs"
         variant="secondary"
@@ -1622,7 +1624,7 @@ function ElementsPanel() {
           selectLayer(id);
         }}
       >
-        + Floating Particle Dust
+        + Floating dust
       </Button>
 
       <SectionTitle>Overlays</SectionTitle>
@@ -1649,7 +1651,7 @@ function ElementsPanel() {
           selectLayer(id);
         }}
       >
-        + Cinematic Border Frame
+        + Film frame
       </Button>
     </div>
   );
@@ -1673,7 +1675,7 @@ function LayersPanel() {
   return (
     <div className="space-y-1.5">
       <div className="text-[10px] text-[var(--text-muted)]">
-        Drag rows by the grip handle to reorder layer stacking.
+        The top layer is in front. Drag the dots to change the order.
       </div>
       {reversed.map((layer) => {
         const selected = selectedIds.includes(layer.id);
@@ -1744,7 +1746,7 @@ function LayersPanel() {
               </div>
             </div>
             <div className="mt-1 flex items-center justify-between gap-1 pl-0.5" onClick={(e) => e.stopPropagation()}>
-              <span className="text-[9px] uppercase tracking-wider text-[var(--text-muted)]">{layer.type}</span>
+              <span className="text-[11px] text-[var(--text-muted)]">{LAYER_TYPE_LABELS[layer.type]}</span>
               <div className="flex items-center gap-0.5">
                 <IconButton label="Move up" size="xs" onClick={() => moveLayerOrder(layer.id, 'up')}>
                   <ChevronUp className="h-3 w-3" />
@@ -1801,7 +1803,7 @@ function EffectsPanel() {
   return (
     <div className="space-y-2.5">
       <SelectRow
-        label="Effect Response Mode"
+        label="How effects follow the song"
         value={fx.mode}
         options={[
           { label: 'Static', value: 'static' },
@@ -1812,7 +1814,7 @@ function EffectsPanel() {
         onChange={(mode) => updateEffects({ mode })}
       />
 
-      <SectionTitle>Glow & Atmosphere</SectionTitle>
+      <SectionTitle>Glow and mood</SectionTitle>
       <SliderRow label="Bloom" value={fx.bloom} min={0} max={1} step={0.02} defaultValue={0.16} onChange={(bloom) => updateEffects({ bloom }, 'fx-bloom')} />
       <SliderRow label="Motion Trails" value={fx.motionTrails} min={0} max={0.92} step={0.02} defaultValue={0} onChange={(motionTrails) => updateEffects({ motionTrails }, 'fx-trails')} />
       <SliderRow label="Vignette" value={fx.vignette} min={0} max={1} step={0.02} defaultValue={0.32} onChange={(vignette) => updateEffects({ vignette }, 'fx-vig')} />
@@ -1822,8 +1824,8 @@ function EffectsPanel() {
       <SliderRow label="Light Streaks" value={fx.lightStreaks} min={0} max={1} step={0.02} defaultValue={0} onChange={(lightStreaks) => updateEffects({ lightStreaks }, 'fx-streak')} />
       <SliderRow label="Reflection" value={fx.reflection} min={0} max={1} step={0.02} defaultValue={0} onChange={(reflection) => updateEffects({ reflection }, 'fx-ref')} />
 
-      <SectionTitle>Stylize</SectionTitle>
-      <SliderRow label="RGB Split / Chroma" value={fx.chromaticAberration} min={0} max={1} step={0.02} defaultValue={0} onChange={(chromaticAberration) => updateEffects({ chromaticAberration }, 'fx-chroma')} />
+      <SectionTitle>Texture</SectionTitle>
+      <SliderRow label="Color split" value={fx.chromaticAberration} min={0} max={1} step={0.02} defaultValue={0} onChange={(chromaticAberration) => updateEffects({ chromaticAberration }, 'fx-chroma')} />
       <SliderRow label="Shockwave" value={fx.shockwave} min={0} max={1} step={0.02} defaultValue={0} onChange={(shockwave) => updateEffects({ shockwave }, 'fx-shock')} />
       <SliderRow label="Ripple" value={fx.ripple} min={0} max={1} step={0.02} defaultValue={0} onChange={(ripple) => updateEffects({ ripple }, 'fx-ripple')} />
       <SliderRow label="Pixelation" value={fx.pixelation} min={0} max={1} step={0.02} defaultValue={0} onChange={(pixelation) => updateEffects({ pixelation }, 'fx-pixel')} />
@@ -1838,7 +1840,7 @@ function EffectsPanel() {
       </div>
       <SliderRow label="Glitch Intensity" value={fx.glitch} min={0} max={1} step={0.02} defaultValue={0} onChange={(glitch) => updateEffects({ glitch }, 'fx-glitch')} />
 
-      <SectionTitle>Color Grading</SectionTitle>
+      <SectionTitle>Color correction</SectionTitle>
       <SliderRow label="Contrast" value={fx.contrast} min={0.5} max={1.8} step={0.02} defaultValue={1} onChange={(contrast) => updateEffects({ contrast }, 'fx-con')} />
       <SliderRow label="Saturation" value={fx.saturation} min={0} max={2} step={0.02} defaultValue={1} onChange={(saturation) => updateEffects({ saturation }, 'fx-sat')} />
       <SliderRow label="Exposure" value={fx.exposure} min={0.5} max={1.6} step={0.02} defaultValue={1} onChange={(exposure) => updateEffects({ exposure }, 'fx-exp')} />
@@ -1866,10 +1868,7 @@ function ThemesAndPresetsPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-pink-500/20 bg-pink-500/8 px-2 py-1.5 text-[10px] text-[var(--text-secondary)]">
-        Updates only the <strong className="text-[var(--text-primary)]">color theme &amp; glow</strong> — keeps your active Template &amp; Visualization Style.
-      </div>
-      <SectionTitle>Visualization Themes ({VISUALIZATION_THEMES.length})</SectionTitle>
+      <p className="text-xs text-[var(--text-secondary)]">Changes the colors and glow. Your style and layout stay.</p>
       <div className="flex flex-wrap gap-1">
         {themeCategories.map((c) => (
           <button
@@ -1903,21 +1902,28 @@ function ThemesAndPresetsPanel() {
             )}
           >
             <div
-              className="h-5 w-full"
-              style={{
-                background: `linear-gradient(90deg, ${theme.palette.primary}, ${theme.palette.accent}, ${theme.palette.secondary})`,
-              }}
-            />
-            <div className="bg-[var(--bg-elevated)] px-1.5 py-1 text-[10px] truncate">{theme.name}</div>
+              className="flex h-9 w-full items-end gap-[3px] px-2"
+              style={{ background: theme.palette.background }}
+              aria-hidden="true"
+            >
+              {[0.45, 0.8, 0.6, 1, 0.7, 0.4].map((h, i) => (
+                <span
+                  key={i}
+                  className="flex-1 rounded-t-[2px]"
+                  style={{ height: `${h * 78}%`, background: [theme.palette.primary, theme.palette.primary, theme.palette.accent, theme.palette.accent, theme.palette.secondary, theme.palette.secondary][i] }}
+                />
+              ))}
+            </div>
+            <div className="truncate bg-[var(--bg-elevated)] px-2 py-1.5 text-[11px] font-medium">{theme.name}</div>
           </button>
         ))}
       </div>
 
-      <SectionTitle>Seeded Randomizer</SectionTitle>
+      <SectionTitle>Surprise me</SectionTitle>
       <div className="space-y-1">
-        <SwitchRow label="Lock Background" checked={locks.background} onChange={(background) => setLocks({ ...locks, background })} />
-        <SwitchRow label="Lock Text & Title" checked={locks.text} onChange={(text) => setLocks({ ...locks, text })} />
-        <SwitchRow label="Lock Style Pattern" checked={locks.style} onChange={(style) => setLocks({ ...locks, style })} />
+        <SwitchRow label="Keep the background" checked={locks.background} onChange={(background) => setLocks({ ...locks, background })} />
+        <SwitchRow label="Keep the texts" checked={locks.text} onChange={(text) => setLocks({ ...locks, text })} />
+        <SwitchRow label="Keep the style" checked={locks.style} onChange={(style) => setLocks({ ...locks, style })} />
       </div>
       <Button
         variant="outline"
@@ -1925,18 +1931,18 @@ function ThemesAndPresetsPanel() {
         className="w-full"
         onClick={() => {
           randomizeComposition(locks);
-          pushToast({ kind: 'info', title: 'Generated seeded variation' });
+          pushToast({ kind: 'info', title: 'Here is a new look', description: 'Press Ctrl+Z to go back.' });
         }}
       >
-        <Shuffle className="h-3 w-3" /> Randomize Composition
+        <Shuffle className="h-3 w-3" /> Mix a new look
       </Button>
 
-      <SectionTitle>Save Preset</SectionTitle>
+      <SectionTitle>Save these colors and effects</SectionTitle>
       <div className="flex gap-1.5">
         <input
           value={presetName}
           onChange={(e) => setPresetName(e.target.value)}
-          placeholder="Preset name..."
+          placeholder="Name"
           className="min-w-0 flex-1 rounded border border-[var(--border-subtle)] bg-[var(--bg-input)] px-2 py-1 text-xs"
         />
         <Button

@@ -61,7 +61,7 @@ export function AudioFxDialog({ open, onClose }: { open: boolean; onClose: () =>
         <div className="max-h-[78vh] space-y-4 overflow-y-auto p-4 text-xs">
           {/* EQ Presets */}
           <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+            <div className="text-[10px] font-semibold text-[var(--text-muted)]">
               Equalizer Presets
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -86,7 +86,7 @@ export function AudioFxDialog({ open, onClose }: { open: boolean; onClose: () =>
           {/* 5-Band Graphic Equalizer */}
           <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/60 p-3">
             <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)]">
-              <span className="font-semibold uppercase tracking-wider">5-Band Equalizer</span>
+              <span className="font-semibold">5-Band Equalizer</span>
               <span>Range: −12 dB to +12 dB</span>
             </div>
             <div className="space-y-2">
@@ -193,7 +193,7 @@ export function AudioFxDialog({ open, onClose }: { open: boolean; onClose: () =>
           {/* Sleep Timer */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[var(--text-muted)]">
                 <Moon className="h-3 w-3" /> Sleep Timer
               </span>
               {pb.sleepRemainingSec > 0 && (
