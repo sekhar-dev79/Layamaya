@@ -11,6 +11,10 @@ export type AppThemeId =
   | 'sheet-music'
   | 'acoustic'
   | 'morning-flute'
+  | 'opera-house'
+  | 'radio-nights'
+  | 'gramophone'
+  | 'conservatory'
   | 'system';
 
 export interface GradientStop {

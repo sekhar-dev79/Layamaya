@@ -284,15 +284,104 @@
   color-scheme: light;
 }
 
+[data-theme="opera-house"] {
+  --bg-app: #120709;
+  --bg-surface: #1b0d10;
+  --bg-elevated: #27141a;
+  --bg-input: #160a0d;
+  --bg-hover: #331b22;
+  --bg-canvas-well: #0a0304;
+  --border-subtle: rgba(240, 200, 160, 0.12);
+  --border-strong: rgba(240, 200, 160, 0.24);
+  --text-primary: #fdf3ea;
+  --text-secondary: #cdb3ab;
+  --text-muted: #927873;
+  --accent: #e0b15a;
+  --accent-hover: #eec47a;
+  --accent-secondary: #e0526b;
+  --accent-fg: #241207;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --success: #10b981;
+  --ring: rgba(224, 177, 90, 0.5);
+  color-scheme: dark;
+}
+
+[data-theme="radio-nights"] {
+  --bg-app: #0b0c0f;
+  --bg-surface: #121419;
+  --bg-elevated: #1b1e25;
+  --bg-input: #0e1014;
+  --bg-hover: #242832;
+  --bg-canvas-well: #060709;
+  --border-subtle: rgba(200, 212, 232, 0.1);
+  --border-strong: rgba(200, 212, 232, 0.2);
+  --text-primary: #f3f5f9;
+  --text-secondary: #aab2c0;
+  --text-muted: #747d8d;
+  --accent: #6ea8ff;
+  --accent-hover: #8dbbff;
+  --accent-secondary: #ffb454;
+  --accent-fg: #06142b;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --success: #10b981;
+  --ring: rgba(110, 168, 255, 0.5);
+  color-scheme: dark;
+}
+
+[data-theme="gramophone"] {
+  --bg-app: #f4f4f5;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ececee;
+  --bg-input: #f0f0f2;
+  --bg-hover: #e3e3e6;
+  --bg-canvas-well: #d9d9dd;
+  --border-subtle: rgba(24, 24, 32, 0.12);
+  --border-strong: rgba(24, 24, 32, 0.24);
+  --text-primary: #17171c;
+  --text-secondary: #4c4d57;
+  --text-muted: #6b6c77;
+  --accent: #9b1c3f;
+  --accent-hover: #b52a50;
+  --accent-secondary: #0f6f86;
+  --accent-fg: #ffffff;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #047857;
+  --ring: rgba(155, 28, 63, 0.5);
+  color-scheme: light;
+}
+
+[data-theme="conservatory"] {
+  --bg-app: #f3f7f2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #e8efe6;
+  --bg-input: #edf3eb;
+  --bg-hover: #dde7da;
+  --bg-canvas-well: #d2ddcf;
+  --border-subtle: rgba(18, 48, 30, 0.12);
+  --border-strong: rgba(18, 48, 30, 0.24);
+  --text-primary: #122018;
+  --text-secondary: #43564a;
+  --text-muted: #617267;
+  --accent: #17633f;
+  --accent-hover: #1f7a4f;
+  --accent-secondary: #b4581a;
+  --accent-fg: #ffffff;
+  --danger: #dc2626;
+  --warning: #b45309;
+  --success: #047857;
+  --ring: rgba(23, 99, 63, 0.5);
+  color-scheme: light;
+}
+
 [data-high-contrast="true"] {
   --border-subtle: rgba(255, 255, 255, 0.32);
   --border-strong: rgba(255, 255, 255, 0.65);
 }
 
-[data-theme="sheet-music"][data-high-contrast="true"],
-[data-theme="raga-dawn"][data-high-contrast="true"],
-[data-theme="acoustic"][data-high-contrast="true"],
-[data-theme="morning-flute"][data-high-contrast="true"] {
+[data-tone="light"][data-high-contrast="true"] {
   --border-subtle: rgba(0, 0, 0, 0.35);
   --border-strong: rgba(0, 0, 0, 0.72);
 }
@@ -425,18 +514,18 @@ body {
 }
 
 /* Status colors are pale for dark themes. Light themes need the deeper shade to stay readable */
-:is([data-theme="raga-dawn"], [data-theme="sheet-music"], [data-theme="acoustic"], [data-theme="morning-flute"]) :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400) {
+[data-tone="light"] :is(.text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400) {
   color: #854d0e;
 }
-:is([data-theme="raga-dawn"], [data-theme="sheet-music"], [data-theme="acoustic"], [data-theme="morning-flute"]) :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
+[data-tone="light"] :is(.text-emerald-200, .text-emerald-300, .text-emerald-400) {
   color: #046c4e;
 }
-:is([data-theme="raga-dawn"], [data-theme="sheet-music"], [data-theme="acoustic"], [data-theme="morning-flute"]) :is(.text-red-300, .text-red-400) {
+[data-tone="light"] :is(.text-red-300, .text-red-400) {
   color: #b42318;
 }
-:is([data-theme="raga-dawn"], [data-theme="sheet-music"], [data-theme="acoustic"], [data-theme="morning-flute"]) :is(.text-rose-400) {
+[data-tone="light"] :is(.text-rose-400) {
   color: #b42318;
 }
-:is([data-theme="raga-dawn"], [data-theme="sheet-music"], [data-theme="acoustic"], [data-theme="morning-flute"]) :is(.text-cyan-300) {
+[data-tone="light"] :is(.text-cyan-300) {
   color: #0e6377;
 }

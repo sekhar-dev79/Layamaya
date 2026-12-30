@@ -11,6 +11,7 @@ function applyThemeAttributes(settings: UserSettings): void {
   const root = document.documentElement;
   const theme = resolveAppTheme(settings.appTheme);
   root.setAttribute('data-theme', theme.id);
+  root.setAttribute('data-tone', theme.tone);
   // Keeps the phone's status bar the same color as the app
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.colors[0]);
   try {

@@ -1,68 +1,10 @@
-import type {
-  VisualizationCategory,
-  VisualizationControlSchema,
-  VisualizationPlugin,
-  VisualizerRenderContext,
-} from '@/types';
-import { drawRoundedRect, getNum, hexToRgba, resolveColor, sampleBin, sliderControl } from './shared/helpers';
-
-const TAU = Math.PI * 2;
-
-const CONTROLS: VisualizationControlSchema[] = [
-  sliderControl('size', 'Size', 0.5, 1.4, 0.02, 1, 'Layout'),
-  sliderControl('energy', 'Movement', 0.3, 2, 0.05, 1, 'Animation'),
-];
-
-type Draw = (rc: VisualizerRenderContext, o: { size: number; energy: number }) => void;
-
-function plugin(
-  id: string,
-  name: string,
-  category: VisualizationCategory,
-  description: string,
-  makeDraw: () => Draw,
-): VisualizationPlugin {
-  return {
-    id,
-    name,
-    category,
-    description,
-    is3D: false,
-    performanceTier: 'low',
-    defaultConfig: { size: 1, energy: 1 },
-    controls: CONTROLS,
-    createRenderer: () => {
-      let draw = makeDraw();
-      return {
-        init: () => {},
-        resize: () => {},
-        reset: () => {
-          draw = makeDraw();
-        },
-        dispose: () => {},
-        render: (rc) => {
-          rc.ctx.save();
-          rc.ctx.lineCap = 'round';
-          rc.ctx.lineJoin = 'round';
-          draw(rc, { size: getNum(rc.config, 'size', 1), energy: getNum(rc.config, 'energy', 1) });
-          rc.ctx.restore();
-        },
-      };
-    },
-  };
-}
+import type { VisualizationPlugin } from '@/types';
+import { drawnPlugin as plugin, follow, hash, TAU } from './shared/drawnPlugin';
+import { drawRoundedRect, hexToRgba, resolveColor, sampleBin } from './shared/helpers';
 
 const disc = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number) => {
   ctx.beginPath();
   ctx.arc(x, y, Math.max(0.1, r), 0, TAU);
-};
-
-/** Eases quickly up to a hit and slowly back down, like a real drum skin or needle. */
-const follow = (now: number, target: number, up: number, down: number) => now + (target - now) * (target > now ? up : down);
-
-const hash = (n: number) => {
-  const s = Math.sin(n * 127.1) * 43758.5453;
-  return s - Math.floor(s);
 };
 
 export const INSTRUMENT_VISUALIZERS: VisualizationPlugin[] = [

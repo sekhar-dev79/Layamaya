@@ -21,10 +21,14 @@ export const APP_THEMES: AppThemeInfo[] = [
   { id: 'vinyl-noir', label: 'Vinyl Noir', hint: 'True black, red label', tone: 'dark', colors: ['#000000', '#141414', '#ff5a4f', '#f2e3c4'] },
   { id: 'tube-amp', label: 'Tube Amp', hint: 'Warm valve glow', tone: 'dark', colors: ['#14100c', '#2a211a', '#ff9a4d', '#ffd9a0'] },
   { id: 'main-stage', label: 'Main Stage', hint: 'Festival lime and blue', tone: 'dark', colors: ['#07090f', '#161c2a', '#b8f03c', '#4db5ff'] },
+  { id: 'opera-house', label: 'Opera House', hint: 'Wine and gilded gold', tone: 'dark', colors: ['#120709', '#27141a', '#e0b15a', '#e0526b'] },
+  { id: 'radio-nights', label: 'Radio Nights', hint: 'Graphite and signal blue', tone: 'dark', colors: ['#0b0c0f', '#1b1e25', '#6ea8ff', '#ffb454'] },
   { id: 'raga-dawn', label: 'Raga Dawn', hint: 'Ivory and violet', tone: 'light', colors: ['#f7f4fb', '#ffffff', '#7c3aed', '#d97706'] },
   { id: 'sheet-music', label: 'Sheet Music', hint: 'Paper and ink', tone: 'light', colors: ['#faf7ef', '#ffffff', '#1f3a5f', '#b3261e'] },
   { id: 'acoustic', label: 'Acoustic', hint: 'Spruce and rosewood', tone: 'light', colors: ['#fbf6ee', '#fffdfa', '#c2410c', '#7c5a1e'] },
   { id: 'morning-flute', label: 'Morning Flute', hint: 'Peacock and pearl', tone: 'light', colors: ['#f0f9f8', '#ffffff', '#0f766e', '#db2777'] },
+  { id: 'gramophone', label: 'Gramophone', hint: 'Soft grey and wine red', tone: 'light', colors: ['#f4f4f5', '#ffffff', '#9b1c3f', '#0f6f86'] },
+  { id: 'conservatory', label: 'Conservatory', hint: 'Glasshouse green and white', tone: 'light', colors: ['#f3f7f2', '#ffffff', '#17633f', '#b4581a'] },
 ];
 
 const LEGACY: Record<string, ResolvedAppTheme> = {

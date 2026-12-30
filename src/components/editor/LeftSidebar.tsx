@@ -1,3 +1,4 @@
+import { BASIC_BACKGROUNDS, DRAWN_BACKGROUNDS } from '@/config/backgrounds';
 import { useEffect, useRef, useState } from 'react';
 import {
   Music,
@@ -938,39 +939,9 @@ function TemplatesPanel() {
   );
 }
 
-const SOCIAL_BG_SWATCHES: Array<{ style: BackgroundStyle; label: string; polarity: 'dark' | 'light' }> = [
-  { style: 'concert-haze-dark', label: 'Concert Haze', polarity: 'dark' },
-  { style: 'vinyl-grooves-dark', label: 'Vinyl Grooves', polarity: 'dark' },
-  { style: 'sheet-music-dark', label: 'Sheet Music', polarity: 'dark' },
-  { style: 'temple-glow-dark', label: 'Temple Glow', polarity: 'dark' },
-  { style: 'neon-rain-dark', label: 'Neon Rain', polarity: 'dark' },
-  { style: 'studio-foam-dark', label: 'Studio Foam', polarity: 'dark' },
-  { style: 'light-sheet-music', label: 'Score Paper', polarity: 'light' },
-  { style: 'light-raga-dawn', label: 'Raga Dawn', polarity: 'light' },
-  { style: 'obsidian-liquid-gold', label: 'Liquid Gold', polarity: 'dark' },
-  { style: 'holographic-silk-dark', label: 'Holo Silk', polarity: 'dark' },
-  { style: 'prism-refraction-dark', label: 'Prism Rays', polarity: 'dark' },
-  { style: 'cyber-tunnel-grid', label: 'Cyber Matrix', polarity: 'dark' },
-  { style: 'chromatic-smoke-dark', label: 'Chroma Smoke', polarity: 'dark' },
-  { style: 'midnight-voronoi-dark', label: 'Crystal Mesh', polarity: 'dark' },
-  { style: 'cyber-circuit', label: 'Cyber Circuit', polarity: 'dark' },
-  { style: 'liquid-marble-dark', label: 'Liquid Marble', polarity: 'dark' },
-  { style: 'glass-prism-dark', label: 'Glass Prisms', polarity: 'dark' },
-  { style: 'stage-horizon-dark', label: 'Sunset Horizon', polarity: 'dark' },
-  { style: 'velvet-nebula', label: 'Velvet Nebula', polarity: 'dark' },
-  { style: 'carbon-weave', label: 'Carbon Weave', polarity: 'dark' },
-  { style: 'light-liquid-marble', label: 'Liquid Marble', polarity: 'light' },
-  { style: 'light-prism-crystal', label: 'Prism Glass', polarity: 'light' },
-  { style: 'light-cyber-blueprint', label: 'Cyber Grid', polarity: 'light' },
-  { style: 'light-holo-pearl', label: 'Holo Pearl', polarity: 'light' },
-  { style: 'light-terrazzo-modern', label: 'Terrazzo', polarity: 'light' },
-  { style: 'light-golden-silk', label: 'Golden Silk', polarity: 'light' },
-  { style: 'light-alabaster', label: 'Silk Alabaster', polarity: 'light' },
-  { style: 'light-pastel-aurora', label: 'Pastel Aurora', polarity: 'light' },
-  { style: 'light-editorial-grid', label: 'Editorial Grid', polarity: 'light' },
-  { style: 'light-marble-paper', label: 'Marble Paper', polarity: 'light' },
-  { style: 'light-sunburst', label: 'Soft Sunburst', polarity: 'light' },
-  { style: 'light-minimal-waves', label: 'Minimal Waves', polarity: 'light' },
+const BG_OPTIONS = [
+  ...BASIC_BACKGROUNDS.map((b) => ({ label: b.label, value: b.style })),
+  ...DRAWN_BACKGROUNDS.map((b) => ({ label: `${b.polarity === 'light' ? 'Light' : 'Dark'}: ${b.label}`, value: b.style })),
 ];
 
 function BackgroundPanel() {
@@ -1081,7 +1052,7 @@ function BackgroundPanel() {
       {/* Curated Social-Media Quick Swatches */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Backgrounds ({SOCIAL_BG_SWATCHES.length})</span>
+          <span className="text-[10px] font-semibold text-[var(--text-secondary)]">Backgrounds ({DRAWN_BACKGROUNDS.length})</span>
           <div className="flex gap-0.5 rounded border border-[var(--border-subtle)] bg-[var(--bg-app)] p-0.5 text-[9px]">
             {(['all', 'dark', 'light'] as const).map((f) => (
               <button
@@ -1099,7 +1070,7 @@ function BackgroundPanel() {
           </div>
         </div>
         <div className="grid grid-cols-3 gap-1.5 pr-0.5">
-          {SOCIAL_BG_SWATCHES.filter((sw) => swatchFilter === 'all' || sw.polarity === swatchFilter).map((sw) => {
+          {DRAWN_BACKGROUNDS.filter((sw) => swatchFilter === 'all' || sw.polarity === swatchFilter).map((sw) => {
             const active = bg.style === sw.style;
             return (
               <button
@@ -1133,64 +1104,7 @@ function BackgroundPanel() {
       <SelectRow<BackgroundStyle>
         label="Background Style"
         value={bg.style}
-        options={[
-          { label: 'Solid Color', value: 'solid' },
-          { label: 'Transparent (WebM / PNG)', value: 'transparent' },
-          { label: 'Linear Gradient', value: 'linear-gradient' },
-          { label: 'Radial Gradient', value: 'radial-gradient' },
-          { label: 'Animated Gradient', value: 'animated-gradient' },
-          { label: 'Audio-Reactive Gradient', value: 'audio-reactive' },
-          { label: 'Album Artwork', value: 'artwork' },
-          { label: 'Blurred Artwork', value: 'blurred-artwork' },
-          { label: 'Uploaded Image', value: 'image' },
-          { label: 'Uploaded Video (Muted)', value: 'video' },
-          { label: 'Dark · Concert Haze', value: 'concert-haze-dark' },
-          { label: 'Dark · Vinyl Grooves', value: 'vinyl-grooves-dark' },
-          { label: 'Dark · Sheet Music', value: 'sheet-music-dark' },
-          { label: 'Dark · Temple Glow', value: 'temple-glow-dark' },
-          { label: 'Dark · Neon Rain', value: 'neon-rain-dark' },
-          { label: 'Dark · Studio Foam', value: 'studio-foam-dark' },
-          { label: 'Light · Score Paper', value: 'light-sheet-music' },
-          { label: 'Light · Raga Dawn', value: 'light-raga-dawn' },
-          { label: 'Dark · Liquid Gold Marble', value: 'obsidian-liquid-gold' },
-          { label: 'Dark · Holographic Silk', value: 'holographic-silk-dark' },
-          { label: 'Dark · Prism Refraction Rays', value: 'prism-refraction-dark' },
-          { label: 'Dark · Cyber Matrix Tunnel', value: 'cyber-tunnel-grid' },
-          { label: 'Dark · Chromatic Smoke', value: 'chromatic-smoke-dark' },
-          { label: 'Dark · Crystal Voronoi Mesh', value: 'midnight-voronoi-dark' },
-          { label: 'Dark · Cyber Circuit', value: 'cyber-circuit' },
-          { label: 'Dark · Liquid Marble', value: 'liquid-marble-dark' },
-          { label: 'Dark · Glass Prisms', value: 'glass-prism-dark' },
-          { label: 'Dark · Sunset Horizon', value: 'stage-horizon-dark' },
-          { label: 'Dark · Velvet Nebula', value: 'velvet-nebula' },
-          { label: 'Dark · Carbon Weave', value: 'carbon-weave' },
-          { label: 'Dark · Starfield', value: 'starfield' },
-          { label: 'Dark · Bokeh Glow', value: 'bokeh' },
-          { label: 'Dark · Geometric Grid', value: 'geometric' },
-          { label: 'Dark · Aurora Mesh (Animated)', value: 'aurora-mesh' },
-          { label: 'Dark · Dot Grid Pattern', value: 'dot-grid' },
-          { label: 'Dark · Diagonal Lines', value: 'diagonal-lines' },
-          { label: 'Dark · Radial Rays', value: 'radial-rays' },
-          { label: 'Dark · Wave Mesh Lines', value: 'wave-mesh' },
-          { label: 'Dark · 3D Floor Grid (Stage)', value: 'floor-grid' },
-          { label: 'Dark · Spotlight Beams', value: 'spotlight-beams' },
-          { label: 'Dark · Concentric Beat Rings', value: 'concentric-rings' },
-          { label: 'Dark · Honeycomb Hex Pattern', value: 'hex-pattern' },
-          { label: 'Dark · Floating Particles', value: 'particles' },
-          { label: 'Dark · Noise Texture', value: 'noise' },
-          { label: 'Light · Liquid Marble', value: 'light-liquid-marble' },
-          { label: 'Light · Prism Glass', value: 'light-prism-crystal' },
-          { label: 'Light · Cyber Blueprint Grid', value: 'light-cyber-blueprint' },
-          { label: 'Light · Holographic Pearl', value: 'light-holo-pearl' },
-          { label: 'Light · Modern Terrazzo', value: 'light-terrazzo-modern' },
-          { label: 'Light · Golden Silk', value: 'light-golden-silk' },
-          { label: 'Light · Silk Alabaster', value: 'light-alabaster' },
-          { label: 'Light · Pastel Aurora', value: 'light-pastel-aurora' },
-          { label: 'Light · Editorial Grid', value: 'light-editorial-grid' },
-          { label: 'Light · Marble Paper', value: 'light-marble-paper' },
-          { label: 'Light · Soft Sunburst', value: 'light-sunburst' },
-          { label: 'Light · Minimal Waves', value: 'light-minimal-waves' },
-        ]}
+        options={BG_OPTIONS}
         onChange={applyBgStyleWithPolarity}
       />
 

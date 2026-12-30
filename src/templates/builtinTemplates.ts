@@ -333,6 +333,37 @@ function beatSequence(
 }
 
 export const BUILTIN_TEMPLATES: ProjectTemplate[] = [
+  // Crafted looks: materials, places and handmade shapes
+  buildTemplate('tpl-kinetic-title', 'Big Title Reel', 'Social Media', 'Your song title fills the screen and stretches with the sound.', 'acid-warehouse', '9:16', 'solid', 'special-kinetic-title', {
+    vizOverrides: { config: { size: 1, energy: 1, lines: 5, capitals: true }, transform: { x: 0.5, y: 0.45, width: 1, height: 0.78, scale: 1, rotation: 0, opacity: 1, anchor: 'center', flipX: false, flipY: false, lockAspectRatio: false } },
+    titleY: 0.9,
+  }),
+  buildTemplate('tpl-cymatics-lab', 'Cymatics Lab', 'Electronic', 'Sand draws a new figure on a ringing plate with every beat.', 'ink-vermilion', '1:1', 'brushed-metal-dark', 'special-cymatics', { titleY: 0.88 }),
+  buildTemplate('tpl-ink-water', 'Ink on Water', 'Atmospheric', 'Marbled ink opening slowly over soft fields of color.', 'peacock-silk', '9:16', 'color-fields-dark', 'special-ink-marbling', { titleY: 0.84 }),
+  buildTemplate('tpl-ferro-bass', 'Magnetic Bass', 'EDM', 'Black liquid metal that spikes with every low note.', 'holographic-chrome', '1:1', 'halftone-fade-dark', 'special-ferrofluid', { titleY: 0.09 }),
+  buildTemplate('tpl-peacock-dance', 'Peacock Dance', 'Classical', 'A fan of feathers in front of a carved temple screen.', 'peacock-silk', '16:9', 'jaali-dark', 'radial-peacock', { titleY: 0.87 }),
+  buildTemplate('tpl-gopuram-night', 'Temple Town Night', 'Devotional', 'Temple towers light up floor by floor under rising lanterns.', 'kathakali-stage', '16:9', 'temple-glow-dark', 'bars-gopuram', {
+    extraLayers: [makeVizLayer('tpl-gopuram-night_lanterns', 'Sky Lanterns', 'particles-sky-lanterns', {
+      blendMode: 'screen',
+      glowIntensity: 0.3,
+      transform: { x: 0.5, y: 0.42, width: 1, height: 0.84, scale: 1, rotation: 0, opacity: 0.55, anchor: 'center', flipX: false, flipY: false, lockAspectRatio: false },
+    })],
+    titleY: 0.87,
+  }),
+  buildTemplate('tpl-lantern-sea', 'Lanterns over the Sea', 'Romantic', 'Paper lanterns drift up over moonlit water.', 'thar-desert', '9:16', 'moonlit-sea-dark', 'particles-sky-lanterns', {
+    vizOverrides: { transform: { x: 0.5, y: 0.42, width: 1, height: 0.84, scale: 1, rotation: 0, opacity: 1, anchor: 'center', flipX: false, flipY: false, lockAspectRatio: false } },
+    titleY: 0.84,
+  }),
+  buildTemplate('tpl-handloom-story', 'Handloom Story', 'Classical', 'The whole song woven into cloth, ready to share as a post.', 'indigo-handloom', '4:5', 'solid', 'grid-handloom', { titleY: 0.9 }),
+  buildTemplate('tpl-blossom-light', 'Spring Blossom', 'Romantic', 'A tree blooms and drops petals on watercolor paper.', 'matcha-paper', '9:16', 'light-watercolor', 'special-blossom-tree', { titleY: 0.84 }),
+  buildTemplate('tpl-riso-cover', 'Riso Cover', 'Album Promotion', 'Your cover printed in bouncing dots, like a gig poster.', 'riso-print', '1:1', 'solid', 'grid-halftone-cover', { titleY: 0.9 }),
+  buildTemplate('tpl-paper-hills', 'Paper Hills', 'Lo-fi', 'Cut paper hills roll by under a warm sun.', 'thar-desert', '16:9', 'solid', 'wave-paper-cut', {
+    vizOverrides: { transform: { x: 0.5, y: 0.5, width: 1, height: 1, scale: 1, rotation: 0, opacity: 1, anchor: 'center', flipX: false, flipY: false, lockAspectRatio: false } },
+    titleY: 0.84,
+  }),
+  buildTemplate('tpl-contour-journey', 'Contour Journey', 'Cinematic', 'Map lines rise and fall over distant ink mountains.', 'ink-vermilion', '16:9', 'ink-mountains-dark', 'wave-topographic', { vizOverrides: { transform: { x: 0.5, y: 0.5, width: 1, height: 1, scale: 1, rotation: 0, opacity: 0.8, anchor: 'center', flipX: false, flipY: false, lockAspectRatio: false } }, titleY: 0.84 }),
+  buildTemplate('tpl-acoustic-wood', 'Guitar Top Session', 'BGM', 'Plucked strings across a bright spruce top.', 'matcha-paper', '4:5', 'light-spruce', 'wave-string-pluck', { titleY: 0.86 }),
+  buildTemplate('tpl-curtain-call', 'Curtain Call', 'Beat Switch', 'Velvet curtains open on speakers, feathers and a crowd in turn.', 'banarasi-brocade', '9:16', 'stage-curtain-dark', 'radial-peacock', { vizOverrides: { sequence: beatSequence(['special-speaker-stack', 'radial-moire', 'special-concert-crowd'], 'beats', 8, 'in-order', 'zoom') }, titleY: 0.84 }),
   // Changes with the music: one spot on the canvas, several visualizers taking turns
   buildTemplate('tpl-beat-festival', 'Festival Switch', 'Beat Switch', 'Lasers, crowd, speakers and stage light take turns every bar.', 'festival-mainstage', '9:16', 'concert-haze-dark', 'particles-laser-show', { vizOverrides: { sequence: beatSequence(['special-concert-crowd', 'special-speaker-stack', 'radial-double'], 'beats', 4, 'in-order', 'zoom') }, titleY: 0.84 }),
   buildTemplate('tpl-beat-classical', 'Classical Ensemble', 'Beat Switch', 'Kolam, tabla, strings and lamps change every two bars.', 'carnatic-gold', '9:16', 'temple-glow-dark', 'radial-kolam', { vizOverrides: { sequence: beatSequence(['special-tabla', 'wave-string-pluck', 'special-diya-row'], 'beats', 8, 'in-order', 'fade') }, titleY: 0.84 }),
