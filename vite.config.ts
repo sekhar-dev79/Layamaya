@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // The AI runtime's files are served by the app itself, not by another website
+      'ort-dist': path.resolve(__dirname, './node_modules/onnxruntime-web/dist'),
     },
   },
   server: {

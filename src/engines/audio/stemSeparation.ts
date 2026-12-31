@@ -20,7 +20,6 @@ export type RunSegment = (input: Float32Array) => Promise<Float32Array>;
 export async function separateSong(
   left: Float32Array,
   right: Float32Array,
-  quality: SeparationQuality,
   run: RunSegment,
   onProgress: (done: number, total: number) => void,
   allocate: (samples: number) => Int16Array = (n) => new Int16Array(n),
@@ -29,7 +28,7 @@ export async function separateSong(
 ): Promise<StemPcm[]> {
   const len = left.length;
   const count = STEM_IDS.length;
-  const overlap = quality === 'best' ? 0.25 : 0.1;
+  const overlap = 0.25;
   const stride = Math.floor(segment * (1 - overlap));
   const total = Math.max(1, Math.ceil((len - segment * overlap) / stride));
 
