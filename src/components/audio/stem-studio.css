@@ -193,6 +193,27 @@
   color: var(--text-secondary);
 }
 
+.stem-progress-actions,
+.stem-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.stem-error-actions {
+  gap: 4px 20px;
+}
+
+.stem-notice {
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 .stem-bar {
   width: 100%;
   height: 10px;

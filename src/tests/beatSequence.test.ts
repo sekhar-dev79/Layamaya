@@ -79,7 +79,7 @@ describe('Stem separation and spatial audio', () => {
     const r = Float32Array.from({ length: n }, (_, i) => Math.cos(i * 0.17) * 0.4);
     const seg = 500;
     const share = [0.1, 0.2, 0.05, 0.5, 0.05, 0.05];
-    const stems = await separateSong(l, r, 'best', async (input) => {
+    const stems = await separateSong(l, r, async (input) => {
       const out = new Float32Array(6 * 2 * seg);
       share.forEach((g, s) => input.forEach((v, i) => (out[s * 2 * seg + i] = v * g)));
       return out;

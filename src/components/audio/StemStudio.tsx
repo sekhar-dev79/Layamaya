@@ -26,6 +26,7 @@ import { transposeName, type ChordSpan } from '@/engines/analysis/chords';
 import type { SeparationQuality, StemId } from '@/engines/audio/stemSeparation';
 import { encodeAudio } from '@/engines/export/audioEncoder';
 import { triggerBlobDownload } from '@/services/sharing/shareService';
+import { gaveUpRecently } from '@/services/storage/stemDevice';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { useLibraryStore } from '@/stores/useLibraryStore';
 import { useProjectStore } from '@/stores/useProjectStore';
@@ -68,20 +69,19 @@ function describeEta(sec: number): string {
 
 function StartScreen({ preset }: { preset: StemPreset }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [quality, setQuality] = useState<SeparationQuality>('best');
+  const [quality, setQuality] = useState<SeparationQuality>('fast');
   const separate = useStemStore((s) => s.separate);
   const openSaved = useStemStore((s) => s.openSaved);
   const removeSaved = useStemStore((s) => s.removeSaved);
   const saved = useStemStore((s) => s.saved);
   const error = useStemStore((s) => s.error);
-  const [lastFile, setLastFile] = useState<File | null>(null);
+  const canRetry = useStemStore((s) => s.canRetry);
+  const restart = useStemStore((s) => s.restart);
+  const [bestIsSlow] = useState(() => gaveUpRecently('cpu'));
   const activeTrack = useLibraryStore((s) => s.tracks.find((t) => t.id === s.activeTrackId));
   const getTrackBlob = useLibraryStore((s) => s.getTrackBlob);
 
-  const start = (file: File, quick = false) => {
-    setLastFile(file);
-    void separate(file, { quality, quick, preset });
-  };
+  const start = (file: File) => void separate(file, { quality, preset });
 
   const startWithActive = async () => {
     if (!activeTrack) return;
@@ -106,10 +106,11 @@ function StartScreen({ preset }: { preset: StemPreset }) {
       {error && (
         <div className="stem-error" role="alert">
           <p>{error}</p>
-          {lastFile && (
-            <button type="button" onClick={() => start(lastFile, true)}>
-              Try the quick method instead
-            </button>
+          {canRetry && (
+            <div className="stem-error-actions">
+              <button type="button" onClick={() => restart('same')}>Try again</button>
+              <button type="button" onClick={() => restart('simple')}>Use the simple method, no download</button>
+            </div>
           )}
         </div>
       )}
@@ -129,8 +130,8 @@ function StartScreen({ preset }: { preset: StemPreset }) {
         <legend>Quality</legend>
         {(
           [
-            ['best', 'Best', 'Cleanest result'],
-            ['fast', 'Faster', 'Good for older phones'],
+            ['fast', 'Fast', 'Takes a minute or two'],
+            ['best', 'Best', bestIsSlow ? 'Too slow on this device last time' : 'Cleaner, for a fast computer'],
           ] as const
         ).map(([id, label, hint]) => (
           <label key={id} data-on={quality === id}>
@@ -141,8 +142,10 @@ function StartScreen({ preset }: { preset: StemPreset }) {
         ))}
       </fieldset>
       <p className="stem-note">
-        The first time, this downloads a 143 MB AI model, so use Wi-Fi. After that it is saved here. Your song is
-        separated on this device and is never uploaded. It takes a few minutes on a phone, so keep this page open.
+        {quality === 'fast'
+          ? 'Splits the song into vocals, drums, bass and other music. The first time, it downloads 79 MB.'
+          : 'Also splits guitar and keys. It takes 5 to 15 minutes, and the first time it downloads 143 MB. If this device is too slow, the fast one is used instead.'}{' '}
+        Your song is separated on this device and is never uploaded. Keep this page open until it is done.
       </p>
       {saved.length > 0 && (
         <div className="stem-saved">
@@ -173,26 +176,35 @@ function ProgressScreen() {
   const phase = useStemStore((s) => s.phase);
   const progress = useStemStore((s) => s.progress);
   const etaSec = useStemStore((s) => s.etaSec);
-  const backend = useStemStore((s) => s.backend);
+  const engine = useStemStore((s) => s.engine);
+  const restart = useStemStore((s) => s.restart);
   const cancel = useStemStore((s) => s.cancel);
   if (phase === 'idle' || phase === 'ready') return null;
   const pct = Math.round(progress * 100);
   return (
     <div className="stem-progress" role="status">
       <h3>{PHASE_TEXT[phase]}</h3>
-      <div className="stem-bar" data-busy={phase === 'preparing' || phase === 'decoding'}>
+      <div className="stem-bar" data-busy={phase === 'preparing' || phase === 'decoding' || (phase === 'splitting' && progress === 0)}>
         <span style={{ width: `${Math.max(3, pct)}%` }} />
       </div>
       <p>
-        {phase === 'downloading' || phase === 'splitting' ? `${pct}%` : 'This takes a moment'}
+        {phase === 'splitting' && progress === 0
+          ? 'Checking how long this will take'
+          : phase === 'downloading' || phase === 'splitting'
+            ? `${pct}%`
+            : 'This takes a moment'}
         {etaSec !== null && `. ${describeEta(etaSec)}`}
       </p>
-      {phase === 'splitting' && backend === 'wasm' && (
-        <p>This browser cannot use the graphics chip, so it is running on the slower main processor.</p>
-      )}
-      <button type="button" className="stem-secondary" onClick={cancel}>
-        <X aria-hidden="true" /> Cancel
-      </button>
+      <div className="stem-progress-actions">
+        {(engine === 'gpu' || engine === 'cpu') && (
+          <button type="button" className="stem-main" onClick={() => restart('fast')}>
+            Use Fast instead
+          </button>
+        )}
+        <button type="button" className="stem-secondary" onClick={cancel}>
+          <X aria-hidden="true" /> Cancel
+        </button>
+      </div>
     </div>
   );
 }
@@ -432,6 +444,7 @@ function Mixer() {
   const navigate = useNavigate();
   const song = useStemStore((s) => s.song);
   const lanes = useStemStore((s) => s.lanes);
+  const notice = useStemStore((s) => s.notice);
   const applyPreset = useStemStore((s) => s.applyPreset);
   const renderMix = useStemStore((s) => s.renderMix);
   const rendering = useStemStore((s) => s.rendering);
@@ -475,7 +488,7 @@ function Mixer() {
           <h3>{song.title}</h3>
           <p>
             {song.method === 'quick'
-              ? 'Quick method: some voice may remain'
+              ? 'Simple method: some voice may remain'
               : `${lanes.length} parts, separated on this device`}
           </p>
         </div>
@@ -483,6 +496,11 @@ function Mixer() {
           Change song
         </button>
       </header>
+      {notice && (
+        <p className="stem-notice" role="status">
+          {notice}
+        </p>
+      )}
       <ChordStrip />
       <div className="stem-presets" role="group" aria-label="Quick mixes">
         {PRESETS.filter((p) => song.method === 'ai' || p.id === 'karaoke' || p.id === 'vocals' || p.id === 'full').map((p) => (

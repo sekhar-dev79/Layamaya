@@ -3,7 +3,9 @@ import { runAudioJob } from '@/engines/audio/audioJobClient';
 import { audioBufferToWavBlob, encodeChannelsToWavBlob } from '@/engines/audio/audioToolsEngine';
 import type { MixerState, StemPcm } from '@/engines/audio/stemMixerCore';
 import { renderStemMix, stemPlayer } from '@/engines/audio/stemPlayer';
+import { separateWithFallback, type StemEngine } from '@/engines/audio/stemRunner';
 import { MODEL_RATE, type SeparationQuality, type StemId } from '@/engines/audio/stemSeparation';
+import { gaveUpRecently, hasRealGpu, rememberGiveUp } from '@/services/storage/stemDevice';
 import {
   listSavedStemSongs,
   loadStemSong,
@@ -37,8 +39,11 @@ interface StemState {
   phase: StemPhase;
   progress: number;
   etaSec: number | null;
-  backend: 'webgpu' | 'wasm' | null;
+  /** Which way of splitting is running now */
+  engine: StemEngine | null;
   error: string | null;
+  /** Something to know about the result that is open */
+  notice: string | null;
   song: SavedStemSong | null;
   saved: SavedStemSong[];
   lanes: StemLane[];
@@ -54,6 +59,10 @@ interface StemState {
   separate: (file: File, options: { quality: SeparationQuality; quick?: boolean; preset: StemPreset }) => Promise<void>;
   openSaved: (key: string, preset: StemPreset) => Promise<void>;
   removeSaved: (key: string) => Promise<void>;
+  /** True when the error is about a song that can be tried again */
+  canRetry: boolean;
+  /** Starts over with the same song: the same way, the fast model, or the simple method */
+  restart: (way: 'same' | 'fast' | 'simple') => void;
   cancel: () => void;
   close: () => void;
   togglePlay: () => void;
@@ -70,7 +79,8 @@ interface StemState {
 
 // Audio data is large, so it lives outside React state
 let pcm: StemPcm[] = [];
-let worker: Worker | null = null;
+let stop = new AbortController();
+let last: { file: File; preset: StemPreset; quality: SeparationQuality } | null = null;
 let runId = 0;
 let releaseScreen: (() => void) | null = null;
 
@@ -98,14 +108,29 @@ const presetLanes = (lanes: StemLane[], preset: StemPreset): StemLane[] =>
               : false,
   }));
 
-async function keepScreenOn(): Promise<void> {
-  try {
-    const lock = await navigator.wakeLock?.request('screen');
-    releaseScreen = () => void lock?.release().catch(() => undefined);
-  } catch {
-    releaseScreen = null;
-  }
+/** A locked phone pauses the work, so the screen stays on. Browsers drop this when the page is hidden. */
+function keepScreenOn(): void {
+  let lock: WakeLockSentinel | undefined;
+  let released = false;
+  const request = async () => {
+    if (document.visibilityState !== 'visible') return;
+    const next = await navigator.wakeLock?.request('screen').catch(() => undefined);
+    if (released) void next?.release().catch(() => undefined);
+    else lock = next;
+  };
+  const onVisible = () => void request();
+  document.addEventListener('visibilitychange', onVisible);
+  void request();
+  releaseScreen = () => {
+    released = true;
+    document.removeEventListener('visibilitychange', onVisible);
+    void lock?.release().catch(() => undefined);
+  };
 }
+
+/** Beats and chords are an extra. They must never keep a finished song waiting. */
+const orNothing = <T>(job: Promise<T>, maxMs = 45_000): Promise<T | null> =>
+  Promise.race([job.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), maxMs))]);
 
 function measure(stem: StemPcm): number {
   let sum = 0;
@@ -179,8 +204,8 @@ export const useStemStore = create<StemState>((set, get) => {
 
   const stopWork = () => {
     runId++;
-    worker?.terminate();
-    worker = null;
+    stop.abort();
+    stop = new AbortController();
     releaseScreen?.();
     releaseScreen = null;
   };
@@ -189,8 +214,10 @@ export const useStemStore = create<StemState>((set, get) => {
     phase: 'idle',
     progress: 0,
     etaSec: null,
-    backend: null,
+    engine: null,
     error: null,
+    notice: null,
+    canRetry: false,
     song: null,
     saved: listSavedStemSongs(),
     lanes: [],
@@ -206,11 +233,16 @@ export const useStemStore = create<StemState>((set, get) => {
     separate: async (file, { quality, quick = false, preset }) => {
       stopWork();
       const id = runId;
+      const { signal } = stop;
       const current = () => id === runId;
       stemPlayer.pause();
-      set({ phase: 'decoding', progress: 0, etaSec: null, error: null, playing: false, backend: null });
+      set({ phase: 'decoding', progress: 0, etaSec: null, error: null, playing: false, engine: null, notice: null });
+      last = { file, preset, quality };
+      let notice: string | null = null;
       try {
-        const key = `${await sha256ShortFingerprint(file)}-${quick ? 'quick' : quality}`;
+        const fingerprint = await sha256ShortFingerprint(file);
+        const keyFor = (kind: SeparationQuality | 'quick') => `${fingerprint}-${kind}`;
+        let key = keyFor(quick ? 'quick' : quality);
         const known = await loadStemSong(key);
         if (!current()) return;
         if (known) {
@@ -233,7 +265,7 @@ export const useStemStore = create<StemState>((set, get) => {
         }
         const left = new Float32Array(decoded.getChannelData(0));
         const right = new Float32Array(decoded.getChannelData(decoded.numberOfChannels > 1 ? 1 : 0));
-        await keepScreenOn();
+        keepScreenOn();
 
         let stemIds: StemId[];
         let stems: StemPcm[];
@@ -245,52 +277,37 @@ export const useStemStore = create<StemState>((set, get) => {
         } else {
           const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
           const wanted: StemId[] = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'];
-          stemIds = memory <= 3 ? wanted.filter((s) => s !== 'guitar' && s !== 'piano') : wanted;
-          stems = await new Promise<StemPcm[]>((resolve, reject) => {
-            const w = new Worker(new URL('../workers/stems.worker.ts', import.meta.url), { type: 'module' });
-            worker = w;
-            let splitStart = 0;
-            w.onmessage = (event: MessageEvent) => {
-              if (!current()) return;
-              const msg = event.data as
-                | { type: 'progress'; phase: 'downloading' | 'preparing' | 'splitting'; done: number; total: number }
-                | { type: 'backend'; backend: 'webgpu' | 'wasm' }
-                | { type: 'done'; stems: StemPcm[] }
-                | { type: 'error'; message: string };
-              if (msg.type === 'progress') {
-                if (msg.phase === 'splitting' && msg.done === 0) splitStart = performance.now();
-                const etaSec =
-                  msg.phase === 'splitting' && msg.done > 0
-                    ? ((performance.now() - splitStart) / 1000 / msg.done) * (msg.total - msg.done)
-                    : null;
-                set({ phase: msg.phase, progress: msg.done / Math.max(1, msg.total), etaSec });
-              } else if (msg.type === 'backend') set({ backend: msg.backend });
-              else if (msg.type === 'done') resolve(msg.stems);
-              else reject(new Error(msg.message));
-            };
-            w.onerror = () =>
-              reject(new Error('This device ran out of memory while separating. Try a shorter part, or the quick method.'));
-            w.postMessage({ left, right, quality, keep: stemIds });
+          const result = await separateWithFallback({
+            left,
+            right,
+            quality,
+            keep: memory <= 3 ? wanted.filter((s) => s !== 'guitar' && s !== 'piano') : wanted,
+            hasGpu: quality === 'best' && !gaveUpRecently('gpu') && (await hasRealGpu()),
+            signal,
+            onProgress: ({ phase, fraction, etaSec, engine }) => {
+              if (current()) set({ phase, progress: fraction, etaSec, engine });
+            },
+            onGiveUp: rememberGiveUp,
+            spawn: () => new Worker(new URL('../workers/stems.worker.ts', import.meta.url), { type: 'module' }),
           });
-          worker?.terminate();
-          worker = null;
+          ({ stems, stemIds } = result);
+          if (quality === 'best' && result.engine === 'light') {
+            // Stored as what it is, so asking for the best quality later really tries again
+            key = keyFor('fast');
+            notice = 'The best quality did not work on this device, so the fast one was used.';
+          }
         }
         if (!current()) return;
 
         pcm = stems;
         set({ phase: 'analyzing', progress: 0.5, etaSec: null });
         const hasDrums = stemIds.includes('drums');
-        const grid = await runAudioJob(
-          'beatGrid',
-          hasDrums ? toFloat(stemIds, (s) => s === 'drums' || s === 'bass') : [left, right],
-          MODEL_RATE,
-        ).catch(() => null);
-        const harmony = await runAudioJob(
-          'harmony',
-          toFloat(stemIds, (s) => s !== 'drums' && s !== 'vocals'),
-          MODEL_RATE,
-          grid?.beats ?? [],
-        ).catch(() => null);
+        const grid = await orNothing(
+          runAudioJob('beatGrid', hasDrums ? toFloat(stemIds, (s) => s === 'drums' || s === 'bass') : [left, right], MODEL_RATE),
+        );
+        const harmony = await orNothing(
+          runAudioJob('harmony', toFloat(stemIds, (s) => s !== 'drums' && s !== 'vocals'), MODEL_RATE, grid?.beats ?? []),
+        );
         if (!current()) return;
 
         const song: SavedStemSong = {
@@ -306,25 +323,32 @@ export const useStemStore = create<StemState>((set, get) => {
         releaseScreen?.();
         releaseScreen = null;
         await openMixer(song, stems, preset);
+        set({ notice });
         if (!quick && (await saveStemSong(song, stems)) && current()) set({ saved: listSavedStemSongs() });
       } catch (err) {
         if (!current()) return;
         stopWork();
-        set({ phase: 'idle', progress: 0, etaSec: null, error: err instanceof Error ? err.message : 'Separation failed.' });
+        set({ phase: 'idle', progress: 0, etaSec: null, canRetry: true, error: err instanceof Error ? err.message : 'Separation failed.' });
       }
     },
 
     openSaved: async (key, preset) => {
       stopWork();
-      set({ phase: 'decoding', progress: 0.5, error: null });
+      set({ phase: 'decoding', progress: 0.5, error: null, notice: null });
       const found = await loadStemSong(key).catch(() => null);
       if (found) await openMixer(found.song, found.stems, preset);
-      else set({ phase: 'idle', error: 'That song is no longer saved here. Separate it again.', saved: listSavedStemSongs() });
+      else set({ phase: 'idle', canRetry: false, error: 'That song is no longer saved here. Separate it again.', saved: listSavedStemSongs() });
     },
 
     removeSaved: async (key) => {
       await removeStemSong(key);
       set({ saved: listSavedStemSongs() });
+    },
+
+    restart: (way) => {
+      if (!last) return;
+      const { file, preset, quality } = last;
+      void get().separate(file, { preset, quality: way === 'fast' ? 'fast' : quality, quick: way === 'simple' });
     },
 
     cancel: () => {
@@ -336,7 +360,7 @@ export const useStemStore = create<StemState>((set, get) => {
       stopWork();
       void stemPlayer.unload();
       pcm = [];
-      set({ phase: 'idle', song: null, lanes: [], playing: false, position: 0, error: null, saved: listSavedStemSongs() });
+      set({ phase: 'idle', song: null, lanes: [], playing: false, position: 0, error: null, notice: null, saved: listSavedStemSongs() });
     },
 
     togglePlay: () => {

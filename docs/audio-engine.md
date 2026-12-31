@@ -53,3 +53,17 @@ When no user audio is uploaded, Visualizer Studio generates an original, copyrig
 ## Audio Format Support
 
 Supported formats depend on browser decoding (`HTMLAudioElement.canPlayType` and `AudioContext.decodeAudioData`): MP3, WAV, AAC, M4A, OGG, FLAC, Opus, WebM Audio, and AIFF where supported. Unsupported or corrupted files report clear actionable errors.
+
+## Splitting a Song into Parts (Karaoke Maker, Stem Mixer)
+
+Everything runs on the device in `src/workers/stems.worker.ts`. Only the model files are downloaded, once.
+
+| Quality | Model | Download | Parts | Speed |
+|---|---|---|---|---|
+| Fast (default) | Spleeter 4 stems (Deezer, MIT) | 79 MB | vocals, drums, bass, other | About a minute for a 4.5 minute song on three processor threads |
+| Best | htdemucs_6s (Demucs v4, Meta AI) | 143 MB | also guitar and keys | About 8 seconds for every 6 seconds of song on three processor threads |
+
+- `stemRunner.ts` watches every attempt. If nothing happens for 75 seconds (45 on the graphics chip), or the best quality would take more than 15 minutes, the attempt is stopped and the next way starts: graphics chip, processor, then the fast model. A way that failed is remembered for a month (`stemDevice.ts`).
+- `lightSeparation.ts` does the transform, the masks and the overlap around the fast model. "Other" is what the first three parts leave over, so the parts always add up to the song.
+- `modelStore.ts` downloads the models. It continues after a broken connection and never stores an incomplete file.
+- The AI runtime (`onnxruntime-web`) is served with the app. Without cross-origin isolation it runs on one thread, and the fast model then works up to 11 kHz instead of 16 kHz.
