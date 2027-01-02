@@ -163,6 +163,16 @@ export const AUDIO_TOOL_LIST: AudioToolDef[] = [
 
 export const findAudioTool = (id: string | null) => AUDIO_TOOL_LIST.find((t) => t.id === id);
 
+const toolSlug = (t: AudioToolDef) => t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** Address of a tool, such as /tools/karaoke-maker. Search engines know these, so renaming a tool needs a redirect. */
+export function toolPath(id: string): string {
+  const found = AUDIO_TOOL_LIST.find((t) => t.id === id);
+  return found ? `/tools/${toolSlug(found)}` : '/tools';
+}
+
+export const findAudioToolBySlug = (slug: string | undefined) => AUDIO_TOOL_LIST.find((t) => toolSlug(t) === slug);
+
 const FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'from', 'of', 'in', 'into', 'and', 'for', 'with', 'how', 'make', 'song', 'audio']);
 
 /** Best matches first. Every typed word has to appear somewhere. */

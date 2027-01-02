@@ -123,7 +123,7 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox', { name: 'Search the app' }).fill('trim');
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/tool=trim/);
+  await expect(page).toHaveURL(/\/tools\/cut-trim$/);
 
   // 9. Navigate to Settings & check browser capability matrix
   await page.getByRole('button', { name: 'Settings' }).first().click();
@@ -131,7 +131,7 @@ test('full studio workflow: home, upload, rename, visualize, save, reload, real 
 
   // 10. Verify responsive mobile viewport (390x844): zero horizontal overflow + aspect ratio switcher works!
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/studio');
+  await page.goto('/studio');
   await page.waitForTimeout(500);
   const mobileAspect = page.getByLabel('Canvas aspect ratio');
   await expect(mobileAspect).toBeVisible();

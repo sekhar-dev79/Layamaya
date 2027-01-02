@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CornerDownLeft, Search, X } from 'lucide-react';
 import { APP_THEMES } from '@/config/appThemes';
-import { AUDIO_TOOL_LIST } from '@/config/audioTools';
+import { AUDIO_TOOL_LIST, toolPath } from '@/config/audioTools';
 import { rankItems, type PaletteItem } from '@/components/layout/paletteItems';
 import { cn } from '@/components/common/ui';
 import { saveProject } from '@/hooks/useAutosave';
@@ -58,7 +58,7 @@ export function PalettePanel({ onClose }: { onClose: () => void }) {
         title: t.title,
         note: t.shortDesc,
         words: `${t.keywords} ${t.category}`,
-        run: () => navigate(`/tools?tool=${t.id}`),
+        run: () => navigate(toolPath(t.id)),
       })),
       ...tracks.slice(0, 3000).map((t): PaletteItem => ({
         id: `song:${t.id}`,

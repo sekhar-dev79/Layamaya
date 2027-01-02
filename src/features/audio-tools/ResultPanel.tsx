@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Download, FolderArchive, Loader2, Pause, Play, Share2, Sparkles, X } from 'lucide-react';
-import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST } from '@/config/audioTools';
+import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST, toolPath } from '@/config/audioTools';
 import { encodeAudio } from '@/engines/export/audioEncoder';
 import type { AudioOutputFormat } from '@/engines/export/ffmpegAudio';
 import { canShareExportFile, shareExportFile, triggerBlobDownload } from '@/services/sharing/shareService';
@@ -235,7 +235,7 @@ function SaveBar({ result }: { result: ToolResult }) {
     const file = resultFile(result.id);
     if (!file) return;
     void openFile(file);
-    navigate(`/tools?tool=${toolId}`);
+    navigate(toolPath(toolId));
   };
   const shareable = canShareExportFile(result.blob, `${result.name}.wav`, 'audio/wav').canShareFile;
 

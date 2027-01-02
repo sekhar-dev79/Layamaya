@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, ShieldCheck, CheckCircle2, XCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
 import type { FftSize, PerformanceMode } from '@/types';
+import { BackupSection } from '@/components/common/BackupSection';
 import { ThemePicker } from '@/components/common/ThemePicker';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useEditorStore } from '@/stores/useEditorStore';
@@ -135,6 +136,8 @@ export function SettingsPage() {
           <SwitchRow label="Bigger text" checked={settings.largeText} onChange={(largeText) => updateSettings({ largeText })} />
         </section>
 
+        <BackupSection onRestored={() => void getStorageBreakdown().then(setStorage)} />
+
         <section className="settings-block space-y-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2>Saved in this browser</h2>
@@ -146,7 +149,7 @@ export function SettingsPage() {
                   pushToast({
                     kind: ok ? 'success' : 'warning',
                     title: ok ? 'The browser will keep your data' : 'The browser did not allow this',
-                    description: ok ? undefined : 'Download important projects as a ZIP file from My projects.',
+                    description: ok ? undefined : 'Download a backup now and then, so your work also exists outside the browser.',
                   });
                   setStorage(await getStorageBreakdown());
                 }}
@@ -179,7 +182,7 @@ export function SettingsPage() {
             <div className="text-xs text-[var(--text-muted)]">Looking at the space used…</div>
           )}
           <p className="text-[10px] text-[var(--text-muted)]">
-            Clearing your browser's data deletes everything here. Download important projects as a ZIP file from My projects.
+            Clearing your browser's data deletes everything here. Download a backup first.
           </p>
         </section>
 

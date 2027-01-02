@@ -10,11 +10,13 @@ import {
   Library,
   LifeBuoy,
   Settings,
+  MessageSquare,
   SlidersHorizontal,
   Sparkles,
   Star,
   X,
 } from 'lucide-react';
+import { APP_CONFIG } from '@/config/app';
 import { cn } from '@/components/common/ui';
 
 const TABS = [
@@ -32,6 +34,7 @@ const MORE = [
   { to: '/presets', label: 'Colors and presets', icon: Star },
   { to: '/settings', label: 'Settings and themes', icon: Settings },
   { to: '/help', label: 'Help', icon: LifeBuoy },
+  ...(APP_CONFIG.contactEmail ? [{ to: '/feedback', label: 'Send feedback', icon: MessageSquare }] : []),
 ];
 
 /** Main navigation on phones and tablets, in reach of the thumb. */
@@ -77,7 +80,7 @@ export function BottomNav() {
               {MORE.map(({ to, label, icon: Icon }) => (
                 <Link
                   key={to}
-                  to={to}
+                  to={to === '/feedback' ? `${to}?from=${pathname}` : to}
                   aria-current={pathname === to ? 'page' : undefined}
                   className={cn(
                     'flex min-h-13 items-center gap-4 rounded-xl px-4 text-base no-underline active:bg-[var(--bg-hover)]',
@@ -97,7 +100,7 @@ export function BottomNav() {
         className="flex h-[calc(4.25rem+env(safe-area-inset-bottom))] shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         {TABS.map(({ to, label, icon: Icon }) => {
-          const active = pathname === to;
+          const active = pathname === to || (to !== '/' && pathname.startsWith(`${to}/`));
           return (
             <Link key={to} to={to} aria-current={active ? 'page' : undefined} className={tabClass(active)}>
               <span className={pillClass(active)}>

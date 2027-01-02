@@ -38,4 +38,4 @@ Feature availability is detected dynamically at runtime by `src/services/capabil
 - Exact beat/BPM detection on complex polyrhythmic, rubato, or ambient tracks is mathematically ambiguous; beat/BPM values are always labeled as **estimated**.
 - In-browser 4K 60 FPS encoding depends heavily on hardware encoder availability and available RAM. Software encoders and mobile devices may run slowly or hit GPU/encoder limits.
 - FFmpeg.wasm cannot reliably transcode long 4K videos on low-RAM devices.
-- Clearing browser site data deletes IndexedDB tracks/projects; users should export portable `.vstudio.zip` backups for important projects.
+- Clearing browser site data deletes IndexedDB tracks/projects; Settings has a full backup (`.layamaya`, an uncompressed ZIP with all projects, songs, pictures, presets and settings).

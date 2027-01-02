@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { APP_CONFIG } from '@/config/app';
 import { Button } from './ui';
 
 interface Props {
@@ -55,6 +56,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
         >
           <RotateCcw className="h-3.5 w-3.5" /> {missing ? 'Reload the app' : 'Try again'}
         </Button>
+        {!missing && APP_CONFIG.contactEmail && (
+          <a
+            href={`/feedback?from=${encodeURIComponent(window.location.pathname)}&error=${encodeURIComponent(this.state.message)}`}
+            className="inline-flex min-h-11 items-center text-sm text-[var(--text-secondary)] underline"
+          >
+            Report this problem
+          </a>
+        )}
       </div>
     );
   }
