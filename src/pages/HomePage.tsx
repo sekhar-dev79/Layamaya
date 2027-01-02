@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEven
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Music, Pause, Play } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
-import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST } from '@/config/audioTools';
+import { SiteLinks } from '@/components/common/SiteLinks';
+import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST, toolPath } from '@/config/audioTools';
 import { ALL_VISUALIZERS } from '@/visualizers/registry';
 import { VISUALIZATION_THEMES } from '@/themes/visualizationThemes';
 import { BUILTIN_TEMPLATES, makeVizLayer } from '@/templates/builtinTemplates';
@@ -274,8 +275,8 @@ export function HomePage() {
             with its own fader, change the key to suit your voice, then save the mix.
           </p>
           <div className="home-stems-actions">
-            <Link to="/tools?tool=vocal-eq" className="home-stems-primary">Make a karaoke track</Link>
-            <Link to="/tools?tool=stem-splitter">Open the mixer</Link>
+            <Link to={toolPath('vocal-eq')} className="home-stems-primary">Make a karaoke track</Link>
+            <Link to={toolPath('stem-splitter')}>Open the mixer</Link>
           </div>
         </div>
         <ul className="home-faders" aria-hidden="true">
@@ -307,7 +308,7 @@ export function HomePage() {
                 const Icon = tool.icon;
                 return (
                   <li key={tool.id}>
-                    <Link to={`/tools?tool=${tool.id}`}>
+                    <Link to={toolPath(tool.id)}>
                       <Icon className="home-tool-icon" />
                       <span>
                         <strong>{tool.title}</strong>
@@ -353,10 +354,11 @@ export function HomePage() {
         </div>
         <div>
           <h2>Nothing to sign up for</h2>
-          <p>No account needed. Songs and projects are saved in this browser, and you can back projects up as files.</p>
+          <p>No account needed. Songs and projects are saved in this browser, and one backup file holds them all.</p>
           <Link to="/help">Read the help page</Link>
         </div>
       </section>
+      <div className="home-section"><SiteLinks /></div>
     </div>
   );
 }

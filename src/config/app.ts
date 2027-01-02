@@ -37,6 +37,8 @@ export const APP_CONFIG = {
   description:
     'Create audio-reactive music videos with multi-layer compositions, beat-synced visualizers, themes, and up to 4K browser-based video export.',
   version: '1.0.0',
+  /** Public address for feedback. Set VITE_CONTACT_EMAIL where the site is built; empty hides every feedback link. */
+  contactEmail: ((import.meta.env.VITE_CONTACT_EMAIL as string | undefined) ?? '').trim(),
   schemaVersion: 1,
   storageDbName: 'visualizer_studio_db',
   defaultFilenamePattern: '{trackName}_Layamaya_{width}x{height}',

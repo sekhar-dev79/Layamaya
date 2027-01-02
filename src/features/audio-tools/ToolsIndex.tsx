@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
-import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST, findAudioTool, searchAudioTools, type AudioToolCategory, type AudioToolDef } from '@/config/audioTools';
+import { AUDIO_TOOL_CATEGORIES, AUDIO_TOOL_LIST, findAudioTool, searchAudioTools, type AudioToolCategory, type AudioToolDef, toolPath } from '@/config/audioTools';
 import { readRecent } from './recentTools';
 
 function ToolLink({ tool }: { tool: AudioToolDef }) {
   return (
     <li>
-      <Link to={`/tools?tool=${tool.id}`}>
+      <Link to={toolPath(tool.id)}>
         <tool.icon aria-hidden="true" />
         <span>
           <strong>{tool.title}</strong>
@@ -55,7 +55,7 @@ export function ToolsIndex() {
             <section>
               <h2>Used recently</h2>
               <div className="tools-recent">
-                {recent.map((t) => <Link key={t.id} to={`/tools?tool=${t.id}`}><t.icon aria-hidden="true" /> {t.title}</Link>)}
+                {recent.map((t) => <Link key={t.id} to={toolPath(t.id)}><t.icon aria-hidden="true" /> {t.title}</Link>)}
               </div>
             </section>
           )}

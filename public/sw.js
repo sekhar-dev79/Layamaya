@@ -1,4 +1,4 @@
-const CACHE_NAME = 'visualizer-studio-shell-v3';
+const CACHE_NAME = 'visualizer-studio-shell-v4';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -39,7 +39,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          const isPage = (response.headers.get('content-type') || '').includes('text/html');
+          if (response.ok && isPage) {
             const clone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone));
           }

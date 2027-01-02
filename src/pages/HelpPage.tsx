@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { APP_CONFIG } from '@/config/app';
 import { AUDIO_TOOL_LIST } from '@/config/audioTools';
 import { Page } from '@/components/common/Page';
+import { SiteLinks } from '@/components/common/SiteLinks';
 import { Button } from '@/components/common/ui';
 import { useEditorStore } from '@/stores/useEditorStore';
 import { ALL_VISUALIZERS } from '@/visualizers/registry';
@@ -17,7 +18,7 @@ const STEPS: Array<[title: string, text: ReactNode]> = [
 
 const QUESTIONS: Array<[question: string, answer: ReactNode]> = [
   ['Are my songs uploaded anywhere?', `No. ${APP_CONFIG.name} works inside your browser. Songs, pictures and videos stay on your device.`],
-  ['Where are my projects saved?', <>In this browser, on this device. If you clear the browser's data they are gone, so download important ones as a ZIP file from <Link to="/projects">My projects</Link>. You can open that file on any other device.</>],
+  ['Where are my projects saved?', <>In this browser, on this device. If you clear the browser's data they are gone, so download a backup in <Link to="/settings">Settings</Link> now and then. It holds all projects and songs, and you can restore it on any other device.</>],
   ['The export fails or MP4 is missing', 'Chrome and Edge give the best results. If your browser cannot write MP4, choose WebM, or the real-time recording. For 4K, close other tabs first, or pick a shorter part or 1080p.'],
   ['The preview stutters', <>Set the preview to 75% or 50% in the studio, or choose a lighter mode in <Link to="/settings">Settings</Link>. The exported video always has full quality.</>],
   ['My GIF has no sound', 'GIF files cannot hold sound. Export MP4 or WebM when you need the music.'],
@@ -58,6 +59,7 @@ export function HelpPage() {
           </details>
         ))}
       </section>
+      <SiteLinks />
     </Page>
   );
 }

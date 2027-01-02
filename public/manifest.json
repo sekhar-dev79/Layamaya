@@ -1,7 +1,7 @@
 {
   "name": "Layamaya",
   "short_name": "Layamaya",
-  "description": "Rhythm & visual magic — local-first music visualization and video creation studio.",
+  "description": "Music videos and audio tools in your browser.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
@@ -49,15 +49,15 @@
   "shortcuts": [
     {
       "name": "Make karaoke",
-      "url": "/#/tools?tool=vocal-eq"
+      "url": "/tools/karaoke-maker"
     },
     {
       "name": "Open studio",
-      "url": "/#/studio"
+      "url": "/studio"
     },
     {
       "name": "My songs",
-      "url": "/#/library"
+      "url": "/library"
     }
   ]
 }

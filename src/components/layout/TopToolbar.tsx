@@ -141,7 +141,7 @@ export function TopToolbar() {
                 to={link.to}
                 className={cn(
                   'rounded-md px-2.5 py-1 text-xs font-medium no-underline transition-colors',
-                  location.pathname === link.to
+                  (location.pathname === link.to || location.pathname.startsWith(`${link.to}/`))
                     ? 'bg-[var(--accent)]/15 text-[var(--accent)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]',
                 )}

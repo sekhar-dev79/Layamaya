@@ -44,6 +44,17 @@ npm run dev
 
 [vercel.json](vercel.json) is preconfigured for static SPA deployment with `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: credentialless` headers.
 
+### Site settings
+
+Set these as environment variables in Vercel, then deploy again:
+
+| Name | Meaning |
+| --- | --- |
+| `VITE_CONTACT_EMAIL` | Public address for feedback. Until it is set, the feedback page links and the contact section stay hidden. |
+| `VITE_SITE_URL` | Full address of the site, used in link previews and the sitemap. Only needed outside Vercel, which provides its production domain by itself. |
+
+Each public page has its own address, title and description in `src/config/pages.ts`. The build writes one HTML file per page, `sitemap.xml` and `robots.txt`. Old `/#/...` links still lead to the right page. The link preview picture is `public/preview.jpg` (1200x630).
+
 ## Documentation
 
 - [docs/architecture.md](docs/architecture.md)

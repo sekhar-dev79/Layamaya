@@ -92,7 +92,7 @@ const LayerBaseSchema = z.object({
     'lighten',
   ]),
   transform: LayerTransformSchema,
-  reactivity: z.record(z.unknown()),
+  reactivity: z.record(z.string(), z.unknown()),
   keyframes: z.array(KeyframeSchema).default([]),
 }).passthrough();
 
@@ -120,7 +120,7 @@ export const ProjectSchema = z.object({
     showRulers: z.boolean().default(false),
   }),
   layers: z.array(LayerBaseSchema).min(1).max(60),
-  effects: z.record(z.unknown()),
+  effects: z.record(z.string(), z.unknown()),
   timeline: z.object({
     trimStart: z.number().min(0).default(0),
     trimEnd: z.number().min(0).default(0),
@@ -149,7 +149,7 @@ export const ProjectSchema = z.object({
       }),
     )
     .default([]),
-  exportConfig: z.record(z.unknown()),
+  exportConfig: z.record(z.string(), z.unknown()),
   assetIds: z.array(z.string()).default([]),
   channelName: z.string().max(120).default(''),
   socialHandle: z.string().max(120).default(''),
@@ -162,7 +162,7 @@ export const UserPresetSchema = z.object({
   kind: z.enum(['visualization', 'color', 'export', 'effect']),
   createdAt: z.number().finite(),
   updatedAt: z.number().finite(),
-  data: z.record(z.unknown()),
+  data: z.record(z.string(), z.unknown()),
 });
 
 export function validateAndMigrateProject(raw: unknown): {

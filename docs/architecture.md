@@ -73,6 +73,7 @@ Each rendered frame executes in a deterministic pipeline:
 ## Data Security & Resilience
 
 - All imported JSON/ZIP files pass Zod schema validation before mutating state.
+- A full backup is checked with Zod and per-file checksums, then only adds to what is stored: a newer project here is kept, and the older one arrives as a copy. A failed restore takes back the files it added.
 - ZIP extraction validates entry counts, uncompressed size limits, path traversal attempts (`..`, absolute paths), and allowed MIME/extension types.
 - User-supplied SVG images are sanitized with DOMPurify before rendering to canvas/DOM.
 - All `ObjectURL` handles are tracked and revoked on removal/reset.

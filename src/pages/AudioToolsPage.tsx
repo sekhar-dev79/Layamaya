@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { StemStudio } from '@/components/audio/StemStudio';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { AUDIO_TOOL_LIST, findAudioTool } from '@/config/audioTools';
+import { AUDIO_TOOL_LIST, findAudioToolBySlug, toolPath } from '@/config/audioTools';
 import { BatchConverter } from '@/features/audio-tools/live/BatchConverter';
 import { Metronome } from '@/features/audio-tools/live/Metronome';
 import { Recorder } from '@/features/audio-tools/live/Recorder';
@@ -12,10 +12,11 @@ import { Tuner } from '@/features/audio-tools/live/Tuner';
 import { TOOL_SPECS } from '@/features/audio-tools/registry';
 import { rememberTool } from '@/features/audio-tools/recentTools';
 import { ToolsIndex } from '@/features/audio-tools/ToolsIndex';
+import { NotFoundPage } from '@/pages/legal';
 import { ToolWorkspace } from '@/features/audio-tools/ToolWorkspace';
 import '@/features/audio-tools/audio-tools.css';
 
-type Tool = NonNullable<ReturnType<typeof findAudioTool>>;
+type Tool = NonNullable<ReturnType<typeof findAudioToolBySlug>>;
 
 function ToolBody({ def }: { def: Tool }) {
   const spec = TOOL_SPECS[def.id];
@@ -41,13 +42,14 @@ function ToolBody({ def }: { def: Tool }) {
 }
 
 export function AudioToolsPage() {
-  const [params] = useSearchParams();
-  const def = findAudioTool(params.get('tool'));
+  const { slug } = useParams();
+  const def = findAudioToolBySlug(slug);
 
   useEffect(() => {
     if (def) rememberTool(def.id);
   }, [def]);
 
+  if (slug && !def) return <NotFoundPage />;
   if (!def) {
     return (
       <div className="tools-scroll">
@@ -73,7 +75,7 @@ export function AudioToolsPage() {
         <nav className="tool-related" aria-label="More tools">
           <h2>More in {def.category}</h2>
           <div className="tools-recent">
-            {related.map((t) => <Link key={t.id} to={`/tools?tool=${t.id}`}><t.icon aria-hidden="true" /> {t.title}</Link>)}
+            {related.map((t) => <Link key={t.id} to={toolPath(t.id)}><t.icon aria-hidden="true" /> {t.title}</Link>)}
           </div>
         </nav>
       </div>
